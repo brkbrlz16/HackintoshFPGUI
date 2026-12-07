@@ -1,4 +1,3 @@
-
 name: Build HackintoshFPGUI
 
 on:
@@ -74,40 +73,15 @@ jobs:
         run: |
           source ./config.sh
           bash scripts/build-pkg.sh
-
-          echo "=== INSTALLING PACKAGE ==="
           sudo installer -pkg "build/$PROJECT_NAME-$VERSION.pkg" -target /
-
-          echo "=== VERIFYING INSTALLATION ==="
-
-          echo "1. PreferencePane: $PANE_BUNDLE"
-          ls -ld "/Library/PreferencePanes/$PANE_BUNDLE.prefPane" || true
-
-          echo "2. Prompt app: $PROMPT_NAME"
-          ls -la "$GUI_SUPPORT/$PROMPT_NAME.app/Contents/MacOS/" || true
-
-          echo "3. LaunchAgent: $PROMPT_ID"
-          plutil -lint "/Library/LaunchAgents/$PROMPT_ID.plist" || true
-
-          echo "4. Package receipt: $PKG_ID"
-          pkgutil --pkg-info "$PKG_ID" || true
-
-          echo "=== UNINSTALLING ==="
+          ls -la /Library/PreferencePanes "$GUI_SUPPORT" || true
+          test -d "/Library/PreferencePanes/$PANE_BUNDLE.prefPane"
+          test -x "$GUI_SUPPORT/$PROMPT_NAME.app/Contents/MacOS/$PROMPT_EXEC"
+          plutil -lint "/Library/LaunchAgents/$PROMPT_ID.plist"
+          pkgutil --pkg-info "$PKG_ID"
           sudo "$GUI_SUPPORT/uninstall.sh"
-
-          echo "=== VERIFYING UNINSTALLATION ==="
-
-          if test ! -e "/Library/PreferencePanes/$PANE_BUNDLE.prefPane"; then
-            echo "PASS: PreferencePane removed"
-          else
-            echo "FAIL: PreferencePane still exists"
-          fi
-
-          if test ! -e "/Library/LaunchAgents/$PROMPT_ID.plist"; then
-            echo "PASS: LaunchAgent removed"
-          else
-            echo "FAIL: LaunchAgent still exists"
-          fi
+          test ! -e "/Library/PreferencePanes/$PANE_BUNDLE.prefPane"
+          test ! -e "/Library/LaunchAgents/$PROMPT_ID.plist"
 
       - name: Upload the package
         uses: actions/upload-artifact@v4
