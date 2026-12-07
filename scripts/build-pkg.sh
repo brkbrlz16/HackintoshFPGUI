@@ -31,7 +31,20 @@ subst pkg/preinstall.in "$S/preinstall"
 subst pkg/postinstall.in "$S/postinstall"
 chmod 755 "$S/preinstall" "$S/postinstall"
 
+# Bundles must land where the package says. Otherwise Installer "relocates" an update to any
+# other copy of the same bundle id it finds on the disk (e.g. this build folder) and the pane
+# never reaches /Library/PreferencePanes.
+C=build/components.plist
+pkgbuild --analyze --root "$R" "$C"
+n=0
+while plutil -extract "$n" xml1 -o /dev/null "$C" 2>/dev/null; do
+  plutil -replace "$n.BundleIsRelocatable" -bool NO "$C"
+  plutil -replace "$n.BundleOverwriteAction" -string upgrade "$C"
+  n=$((n + 1))
+done
+echo "components: $n (none relocatable)"
+
 OUT="build/$PROJECT_NAME-$VERSION.pkg"
-pkgbuild --root "$R" --scripts "$S" --identifier "$PKG_ID" --version "$VERSION" \
-         --install-location / --ownership recommended "$OUT"
+pkgbuild --root "$R" --component-plist "$C" --scripts "$S" --identifier "$PKG_ID" \
+         --version "$VERSION" --install-location / --ownership recommended "$OUT"
 echo "==> $OUT"
