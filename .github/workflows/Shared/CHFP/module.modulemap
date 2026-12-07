@@ -1,0 +1,5 @@
+module CHFP {
+    header "hfp-protocol.h"
+    header "hfp_client.h"
+    export *
+}

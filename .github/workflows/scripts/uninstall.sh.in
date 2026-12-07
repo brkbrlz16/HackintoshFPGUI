@@ -1,0 +1,16 @@
+#!/bin/bash
+# Remove @PROJECT_NAME@: the Fingerprint & Password pane and the administrator-request panel.
+# The fingerprint service (HackintoshFP) and your fingers stay; sudo hfp-uninstall removes those.
+# Run: sudo "@GUI_SUPPORT@/uninstall.sh"
+set -u
+[ "$(id -u)" = 0 ] || { echo "run with sudo" >&2; exit 1; }
+for u in $(ps -axo uid=,comm= | awk '/@PROMPT_EXEC@$/ {print $1}' | sort -u); do
+  launchctl bootout "gui/$u/@PROMPT_ID@" 2>/dev/null
+done
+pkill -x "@PROMPT_EXEC@" 2>/dev/null
+pkill -x "System Settings" 2>/dev/null
+rm -f "/Library/LaunchAgents/@PROMPT_ID@.plist"
+rm -rf "/Library/PreferencePanes/@PANE_BUNDLE@.prefPane"
+rm -rf "@GUI_SUPPORT@"
+pkgutil --forget "@PKG_ID@" >/dev/null 2>&1 || true
+echo "Removed @PROJECT_NAME@. Administrator requests fall back to the small built-in notice."
