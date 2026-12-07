@@ -250,15 +250,14 @@ struct EnrollingCard: View {
     }
 
     private var title: String {
-        if model.enrollPhase == .calibrating { return "Getting Ready" }
+        if model.enrollPhase == .calibrating || model.enrollPhase == .starting { return "Getting Ready" }
         if model.enrollRound >= 2 { return "Adjust Your Grip" }
         return model.enrollPhase == .lift ? "Lift Your Finger" : "Place Your Finger"
     }
 
     private var text: String {
         switch model.enrollPhase {
-        case .calibrating: return "Keep your finger off the reader for a moment."
-        case .starting: return "Getting the reader ready…"
+        case .calibrating, .starting: return "Keep your finger off the reader for a moment."
         case .lift: return model.enrollRound >= 2 ? "Lift, then place the edges of your finger." : "Lift, then rest your finger again, moving it a little each time."
         case .place: return model.enrollRound >= 2 ? "Place the edges of your finger on the reader." : "Rest your finger on the reader, then lift it. Repeat, moving it a little each time."
         }

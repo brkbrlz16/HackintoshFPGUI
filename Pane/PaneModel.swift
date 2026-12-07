@@ -116,6 +116,7 @@ final class PaneModel: ObservableObject {
     @Published var enrollPhase: EnrollPhase = .starting
     @Published var enrollRetry = ""
     private var enrollLabel = ""
+    private var readySince = Date.distantPast   // "Getting Ready" stays up at least this long
 
     private var eventToken: UUID?
     private var resetToken: UUID?
@@ -311,6 +312,7 @@ final class PaneModel: ObservableObject {
         enrollRound = 1
         enrollRetry = ""
         enrollPhase = .starting
+        readySince = Date()
         sheetError = ""
         sheet = .enrolling
         HFPClient.shared.send(HFP_OP_ENROLL, [HFP_KEY_LABEL: name, HFP_KEY_PASSWORD: password]) { [weak self] r in
@@ -338,8 +340,18 @@ final class PaneModel: ObservableObject {
         guard sheet == .enrolling else { return }
         switch m.event {
         case HFP_EV_PLACE:
-            enrollPhase = .place
             if m.int(HFP_KEY_ROUND) > 0 { enrollRound = m.int(HFP_KEY_ROUND) }
+            // keep "Getting Ready – keep your finger off" readable for a moment
+            let wait = 1.5 - Date().timeIntervalSince(readySince)
+            if (enrollPhase == .starting || enrollPhase == .calibrating) && wait > 0 {
+                DispatchQueue.main.asyncAfter(deadline: .now() + wait) { [weak self] in
+                    guard let self, self.sheet == .enrolling,
+                          self.enrollPhase == .starting || self.enrollPhase == .calibrating else { return }
+                    self.enrollPhase = .place
+                }
+            } else {
+                enrollPhase = .place
+            }
         case HFP_EV_LIFT:
             enrollPhase = .lift
         case HFP_EV_PROGRESS:
@@ -350,6 +362,7 @@ final class PaneModel: ObservableObject {
         case HFP_EV_RETRY:
             enrollRetry = m.message.isEmpty ? "Try again." : m.message
         case HFP_EV_CALIBRATING:
+            if enrollPhase != .calibrating { readySince = Date() }
             enrollPhase = .calibrating
         default:
             break
