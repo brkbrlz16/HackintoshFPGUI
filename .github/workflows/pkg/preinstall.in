@@ -1,8 +1,0 @@
-#!/bin/bash
-# @PROJECT_NAME@ @VERSION@: stop the running prompt panel before its files are replaced
-CU="$(stat -f %u /dev/console 2>/dev/null || echo 0)"
-[ "$CU" != 0 ] && launchctl bootout "gui/$CU/@PROMPT_ID@" 2>/dev/null
-pkill -x "@PROMPT_EXEC@" 2>/dev/null
-# System Settings keeps an old copy of the pane loaded until it quits
-pkill -x "System Settings" 2>/dev/null
-exit 0
