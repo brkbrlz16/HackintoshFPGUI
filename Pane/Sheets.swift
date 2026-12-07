@@ -1,8 +1,8 @@
 // Sheets.swift - the cards that slide over the pane (add, delete, passwords)
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Drawn inside the pane rather than as window sheets: System Settings hosts old-style panes
-// in a helper process, where real sheets can end up behind the window.
+// Shown as real sheets (as HuaweiSMCGUI does, which works in System Settings' helper process):
+// a card drawn inside the page could sit off-screen, since System Settings scrolls the page.
 
 import SwiftUI
 import AppKit
@@ -15,16 +15,7 @@ struct SheetCard: View {
             content
         }
         .padding(20)
-        .frame(width: 360)
-        .background(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .fill(Color(nsColor: .windowBackgroundColor))
-                .shadow(color: .black.opacity(0.28), radius: 24, y: 10)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .strokeBorder(Color.primary.opacity(0.08), lineWidth: 1)
-        )
+        .frame(width: 380)
     }
 
     @ViewBuilder private var content: some View {
@@ -51,6 +42,8 @@ struct SheetCard: View {
                          title: "\(on ? "Turn On" : "Turn Off") “\(sw.title)”",
                          text: "This changes a setting for everyone on this Mac. Enter your password to allow this.",
                          action: on ? "Turn On" : "Turn Off", destructive: false) { model.setSwitch(sw, on, password: $0) }
+        case .calibrate:
+            CalibrateCard(model: model)
         case .password:
             PasswordCard(model: model,
                          symbol: "touchid", symbolColor: Color(nsColor: .systemRed),
@@ -220,7 +213,13 @@ struct EnrollingCard: View {
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(minHeight: 34, alignment: .top)
-            EnrollRidges(lit: lit)
+            Group {
+                if model.enrollPhase == .starting || model.enrollPhase == .calibrating {
+                    NoTouchFingerprint()
+                } else {
+                    EnrollRidges(lit: lit)
+                }
+            }
                 .scaleEffect(model.enrollPhase == .lift ? 0.97 : 1)
                 .offset(x: nudge ? 6 : 0)
                 .animation(.easeOut(duration: 0.15), value: model.enrollPhase)
@@ -283,6 +282,57 @@ struct EnrolledCard: View {
                     .keyboardShortcut(.defaultAction)
             }
             .padding(.top, 4)
+        }
+    }
+}
+
+// MARK: - recalibrate the reader
+
+struct CalibrateCard: View {
+    @ObservedObject var model: PaneModel
+
+    var body: some View {
+        VStack(spacing: 12) {
+            Text(title).font(.headline)
+            Text(text)
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(minHeight: 34, alignment: .top)
+            Group {
+                switch model.calibratePhase {
+                case .off: NoTouchFingerprint()
+                case .touch: EnrollRidges(lit: 0)
+                case .done: EnrollRidges(lit: Ridges.big.count)
+                }
+            }
+            .padding(.vertical, 6)
+            ErrorLine(text: model.sheetError)
+            HStack {
+                Spacer()
+                if model.calibratePhase == .done || !model.sheetError.isEmpty {
+                    Button("Done") { model.closeSheet() }.keyboardShortcut(.defaultAction)
+                } else {
+                    Button("Cancel") { model.closeSheet() }.keyboardShortcut(.cancelAction)
+                }
+            }
+        }
+    }
+
+    private var title: String {
+        switch model.calibratePhase {
+        case .off: return "Keep Your Finger Off"
+        case .touch: return "Touch the Reader Once"
+        case .done: return "Reader Recalibrated"
+        }
+    }
+
+    private var text: String {
+        switch model.calibratePhase {
+        case .off: return "The reader is measuring itself with nothing on it. Don’t touch it for a moment."
+        case .touch: return "Rest any finger on the reader to confirm the new calibration."
+        case .done: return "If a finger is still recognised poorly, delete it and add it again."
         }
     }
 }

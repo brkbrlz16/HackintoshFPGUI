@@ -32,7 +32,7 @@ struct PromptView: View {
                 .multilineTextAlignment(.center)
                 .padding(.top, 12)
 
-            Text("\(state.appName) is trying to \(state.action). Touch the fingerprint reader or enter your password to allow this.")
+            Text(message)
                 .font(.system(size: 11))
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
@@ -65,5 +65,12 @@ struct PromptView: View {
             .padding(.bottom, 20)
         }
         .frame(width: 280)
+    }
+
+    private var message: String {
+        if state.isSudo {
+            return "sudo in \(state.appName) wants to run a command as an administrator. Touch the fingerprint reader to allow this, or use your password in \(state.appName)."
+        }
+        return "\(state.appName) is trying to \(state.action). Touch the fingerprint reader or enter your password to allow this."
     }
 }

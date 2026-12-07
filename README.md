@@ -16,30 +16,40 @@ This repo is only the GUI. It talks to HackintoshFP's service (`hfpd`) and needs
   (name, password, then the ridges light up as you touch the reader).
 - **Use fingerprint for**:
   - Unlocking your Mac (a touch also wakes a display that has gone dark)
-  - Password autofill (types your login password into macOS's own prompt
-    when Safari or Passwords asks for it)
+  - Filling macOS password prompts (types your login password where macOS
+    asks for it: opening Passwords, Safari's Other Passwords…)
   - Approving administrator requests (whole Mac, an administrator's password)
   - Using sudo in Terminal (whole Mac, an administrator's password)
   - Showing a hint on the lock screen (whole Mac, an administrator's password)
 - Login password: **Change…** opens Apple's own password change, which also
   keeps your keychain in step. Afterwards, update the stored copy here
   (**Update…**); the pane tells you when it's out of date.
-- Banners when the reader isn't responding, or when your password is needed to
-  turn fingerprint back on (after a restart, 48 hours, or 5 misses).
+- **Recalibrate…**: measures the empty reader again (keep your finger off,
+  then one touch confirms). The fix when every finger matches poorly.
+- Banners when the reader isn't responding, when your password is needed to
+  turn fingerprint back on (after a restart, 48 hours, or 5 misses), or when
+  the unlock helper isn't allowed in Accessibility.
 - Light and dark mode follow the system.
 
 **The administrator-request panel**: when an app asks for an administrator, a
 panel shows the app's icon and name, what it's asking for, and the fingerprint
 symbol. Touch the reader to approve. **Use Password…** brings up macOS's normal
 password dialog. **Cancel** cancels the request. After a miss it shakes and says
-how many tries are left. Without this app installed, the service shows its small
-built-in notice instead.
+how many tries are left. The same panel appears when you run **sudo** in
+Terminal: Use Password… goes back to the password prompt in Terminal. Without
+this app installed, the service shows its small built-in notice instead.
 
 The fingerprint symbol in the pane and the panel is macOS's own `touchid` SF
 Symbol, drawn by the system at run time. The enrollment drawing and the sidebar
-icon are this project's own artwork (`Resources/PaneIcon.svg`). The icon has
-extra transparent space on its right, so the sidebar leaves a gap between the
-icon and the name.
+icon are this project's own artwork (`Resources/PaneIcon.svg`).
+
+Layout and sidebar icon follow HuaweiSMCGUI, where they're proven on Tahoe:
+- System Settings sizes an old-style pane once, when it loads. So the page is
+  660 pt wide, its height is measured before System Settings reads it, and
+  every row is always present so the height never changes.
+- The sidebar icon is an asset-catalog image (`SidebarIcon`) with the tile
+  centred and a 10% margin all round. The sidebar label starts with a space,
+  which gives the gap between icon and name.
 
 ## Install
 

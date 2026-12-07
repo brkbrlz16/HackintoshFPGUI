@@ -11,6 +11,7 @@ final class PromptState: ObservableObject {
     @Published var appName = ""
     @Published var appIcon: NSImage?
     @Published var action = ""
+    @Published var isSudo = false
     @Published var retry = ""
     @Published var shakes = 0
 }
@@ -67,7 +68,11 @@ final class PromptController: NSObject, NSApplicationDelegate {
         state.gen = m.int(HFP_KEY_GEN)
         state.appName = app.name
         state.appIcon = app.icon
-        state.action = RightNames.action(for: m.string(HFP_KEY_RIGHT))
+        state.isSudo = m.string(HFP_KEY_KIND) == HFP_KIND_SUDO
+        state.action = state.isSudo ? "" : RightNames.action(for: m.string(HFP_KEY_RIGHT))
+        if state.isSudo && app.icon == nil {
+            state.appIcon = NSWorkspace.shared.icon(forFile: "/System/Applications/Utilities/Terminal.app")
+        }
         state.retry = ""
 
         if panel == nil { panel = makePanel() }

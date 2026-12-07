@@ -82,6 +82,22 @@ struct EnrollRidges: View {
     }
 }
 
+/// "Don't touch the reader now": the grey ridges with a red no-entry sign over them
+/// (getting ready / calibrating).
+struct NoTouchFingerprint: View {
+    var body: some View {
+        ZStack {
+            EnrollRidges(lit: 0)
+                .opacity(0.8)
+            Image(systemName: "nosign")
+                .font(.system(size: 120, weight: .light))
+                .foregroundStyle(Color(nsColor: .systemRed))
+        }
+        .frame(width: 150, height: 170)
+        .accessibilityLabel("Don't touch the fingerprint reader")
+    }
+}
+
 /// The fingerprint symbol: macOS's own "touchid" SF Symbol, or our small glyph if absent.
 struct FingerprintSymbol: View {
     var size: CGFloat

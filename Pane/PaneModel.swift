@@ -30,7 +30,7 @@ enum Switch: String, CaseIterable, Identifiable {
     var title: String {
         switch self {
         case .unlock: return "Unlocking your Mac"
-        case .autofill: return "Password autofill"
+        case .autofill: return "Filling macOS password prompts"
         case .admin: return "Approving administrator requests"
         case .sudo: return "Using sudo in Terminal"
         case .lockMessage: return "Showing a hint on the lock screen"
@@ -40,7 +40,7 @@ enum Switch: String, CaseIterable, Identifiable {
     var note: String {
         switch self {
         case .unlock: return "Also wakes the display when it has gone dark."
-        case .autofill: return "Types your login password when Safari or Passwords asks for it before filling."
+        case .autofill: return "Types your login password when macOS asks for it: opening Passwords, or Safari’s Other Passwords…"
         case .admin: return "For all administrators of this Mac."
         case .sudo: return "For all users of this Mac."
         case .lockMessage: return "“Touch the fingerprint reader to unlock”, or why your password is needed. Replaces your lock-screen message while on."
@@ -60,6 +60,7 @@ enum Banner: Equatable {
     case noReader
     case passwordRequired(String) // Touch ID's rules
     case storedOutdated
+    case noAccessibility(Bool)    // the helper can't type (true: not even running)
 
     var text: String {
         switch self {
@@ -69,6 +70,9 @@ enum Banner: Equatable {
         case .noReader: return "The fingerprint reader isn’t responding."
         case .passwordRequired(let why): return "Your password is required to turn on fingerprint \(why)."
         case .storedOutdated: return "The stored login password is out of date, so the lock screen can’t use your fingerprint."
+        case .noAccessibility(let notRunning):
+            return notRunning ? "The unlock helper (HFP Agent) isn’t running, so the lock screen can’t use your fingerprint."
+                              : "Turn on HFP Agent in Privacy & Security › Accessibility so your fingerprint can unlock the lock screen."
         }
     }
 
@@ -77,6 +81,7 @@ enum Banner: Equatable {
         case .noReader, .noService, .oldService: return "Try Again"
         case .passwordRequired: return "Enter Password…"
         case .storedOutdated: return "Update…"
+        case .noAccessibility(let notRunning): return notRunning ? "Try Again" : "Open Settings…"
         case .none: return nil
         }
     }
@@ -92,7 +97,10 @@ enum Sheet: Equatable {
     case storePassword(Switch?)    // first-time setup (unlock / autofill) or "Update…"
     case adminPassword(Switch, Bool)
     case password                  // Touch ID's rules: type the password once
+    case calibrate                 // measure the empty reader again
 }
+
+enum CalibratePhase: Equatable { case off, touch, done }
 
 enum EnrollPhase: Equatable { case starting, place, lift, calibrating }
 
@@ -115,6 +123,9 @@ final class PaneModel: ObservableObject {
     @Published var enrollRound = 1
     @Published var enrollPhase: EnrollPhase = .starting
     @Published var enrollRetry = ""
+    @Published var calibratePhase: CalibratePhase = .off
+    private var agentRunning = true
+    private var agentAccessibility = true
     private var enrollLabel = ""
     private var readySince = Date.distantPast   // "Getting Ready" stays up at least this long
 
@@ -164,6 +175,8 @@ final class PaneModel: ObservableObject {
             self.switches = s
             self.passwordStored = r.bool(HFP_KEY_PW_STORED)
             self.isAdmin = r.bool(HFP_KEY_IS_ADMIN)
+            self.agentRunning = r.raw[HFP_KEY_AGENT_RUNNING] == nil || r.bool(HFP_KEY_AGENT_RUNNING)
+            self.agentAccessibility = r.raw[HFP_KEY_ACCESSIBILITY] == nil || r.bool(HFP_KEY_ACCESSIBILITY)
             self.updateBanner(device: r.bool(HFP_KEY_DEVICE), required: r.bool(HFP_KEY_PW_REQUIRED),
                               reason: r.string(HFP_KEY_REASON))
         }
@@ -201,6 +214,9 @@ final class PaneModel: ObservableObject {
             }
         } else if passwordStored && !passwordValid {
             banner = .storedOutdated
+        } else if (switches[.unlock] ?? false || switches[.autofill] ?? false)
+                    && (!agentRunning || !agentAccessibility) {
+            banner = .noAccessibility(!agentRunning)
         } else {
             banner = .none
         }
@@ -210,6 +226,8 @@ final class PaneModel: ObservableObject {
         switch banner {
         case .passwordRequired: openSheet(.password)
         case .storedOutdated: openSheet(.storePassword(nil))
+        case .noAccessibility(let notRunning):
+            if notRunning { refresh(checkPassword: false) } else { openAccessibility() }
         default: refresh(checkPassword: true)
         }
     }
@@ -223,7 +241,7 @@ final class PaneModel: ObservableObject {
     }
 
     func closeSheet() {
-        if sheet == .enrolling { cancelEnroll() }
+        if sheet == .enrolling || (sheet == .calibrate && working) { cancelEnroll() }
         sheet = .none
         sheetError = ""
         working = false
@@ -237,6 +255,14 @@ final class PaneModel: ObservableObject {
     // MARK: - switches
 
     func binding(for sw: Switch) -> Bool { switches[sw] ?? false }
+
+    /// The service is installed and new enough for the pane's controls.
+    var serviceUsable: Bool {
+        switch banner {
+        case .noService, .oldService: return false
+        default: return true
+        }
+    }
 
     /// The person flipped a switch.
     func toggle(_ sw: Switch, to on: Bool) {
@@ -336,7 +362,33 @@ final class PaneModel: ObservableObject {
         HFPClient.shared.send(HFP_OP_CANCEL)
     }
 
+    // MARK: - recalibrate
+
+    func startCalibrate() {
+        calibratePhase = .off
+        sheetError = ""
+        working = true
+        sheet = .calibrate
+        HFPClient.shared.send(HFP_OP_CALIBRATE) { [weak self] r in
+            guard let self, self.sheet == .calibrate else { return }
+            self.working = false
+            if let r, r.ok {
+                self.calibratePhase = .done
+                self.refresh(checkPassword: false)
+            } else if r?.error == HFP_ERR_CANCELLED {
+                self.sheet = .none
+            } else {
+                self.sheetError = r?.friendlyError ?? "The fingerprint service didn’t answer."
+            }
+        }
+    }
+
     private func handleEvent(_ m: HFPMessage) {
+        if sheet == .calibrate {
+            if m.event == HFP_EV_PLACE { calibratePhase = .touch }
+            if m.event == HFP_EV_CALIBRATING { calibratePhase = .off }
+            return
+        }
         guard sheet == .enrolling else { return }
         switch m.event {
         case HFP_EV_PLACE:

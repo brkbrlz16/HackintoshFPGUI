@@ -51,6 +51,24 @@ P="$B/$PANE_BUNDLE.prefPane/Contents"
 mkdir -p "$P/MacOS" "$P/Resources"
 lipo -create "${PANES[@]}" -output "$P/MacOS/$PANE_EXEC"
 iconutil -c icns Resources/PaneIcon.iconset -o "$P/Resources/PaneIcon.icns"
+# Sidebar icon: an asset-catalog image "SidebarIcon" (64 pt, 1x + 2x), as HuaweiSMCGUI does -
+# System Settings lines that up with Apple's own icons.
+AC="$B/Assets.xcassets"
+mkdir -p "$AC/SidebarIcon.imageset"
+cp Resources/SidebarIcon/SidebarIcon.png Resources/SidebarIcon/SidebarIcon@2x.png "$AC/SidebarIcon.imageset/"
+cat > "$AC/SidebarIcon.imageset/Contents.json" <<'JSON'
+{
+  "images" : [
+    { "idiom" : "universal", "scale" : "1x", "filename" : "SidebarIcon.png" },
+    { "idiom" : "universal", "scale" : "2x", "filename" : "SidebarIcon@2x.png" }
+  ],
+  "info" : { "author" : "xcode", "version" : 1 }
+}
+JSON
+echo '{ "info" : { "author" : "xcode", "version" : 1 } }' > "$AC/Contents.json"
+xcrun actool "$AC" --compile "$P/Resources" --platform macosx \
+  --minimum-deployment-target "$MIN_MACOS" --output-partial-info-plist "$B/assets-info.plist" >/dev/null
+test -f "$P/Resources/Assets.car"
 cat > "$P/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -66,8 +84,8 @@ cat > "$P/Info.plist" <<PLIST
   <key>CFBundleShortVersionString</key><string>$VERSION</string>
   <key>CFBundleVersion</key><string>$VERSION</string>
   <key>CFBundleIconFile</key><string>PaneIcon</string>
-  <key>NSPrefPaneIconFile</key><string>PaneIcon.icns</string>
-  <key>NSPrefPaneIconLabel</key><string>$XML_TITLE</string>
+  <key>NSPrefPaneIconFile</key><string>SidebarIcon</string>
+  <key>NSPrefPaneIconLabel</key><string> $XML_TITLE</string>
   <key>NSPrincipalClass</key><string>$PANE_CLASS</string>
   <key>LSMinimumSystemVersion</key><string>$MIN_MACOS</string>
   <key>NSHumanReadableCopyright</key><string>$PROJECT_NAME $VERSION - GPL-2.0-or-later</string>

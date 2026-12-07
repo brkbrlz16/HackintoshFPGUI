@@ -1,5 +1,11 @@
-// PaneView.swift - "Fingerprint & Password", laid out like System Settings' own panes
+// PaneView.swift - "Fingerprint & Password", laid out like System Settings' own pages
 // SPDX-License-Identifier: GPL-2.0-or-later
+//
+// Built from SettingsStyle.swift's groups and rows (not SwiftUI's Form), at a fixed width, so
+// FingerprintPane can measure the page's height before System Settings reads it. System Settings
+// sizes an old-style pane once, at load, so the height must never change afterwards: every row
+// is always present, the status row is always there (it says "ready" when nothing is wrong),
+// and texts don't grow or shrink with the state.
 
 import SwiftUI
 import AppKit
@@ -7,104 +13,113 @@ import AppKit
 struct PaneView: View {
     @ObservedObject var model: PaneModel
 
+    init(model: PaneModel) {
+        _model = ObservedObject(wrappedValue: model)
+    }
+
     var body: some View {
-        ZStack {
-            Form {
-                if model.banner != .none {
-                    Section { BannerRow(model: model) }
-                }
-                Section {
-                    FingerTiles(model: model)
-                } footer: {
-                    Text("Use a fingerprint to unlock your Mac, approve administrator requests and run sudo in Terminal. Fingerprints stay on this Mac. After a restart, and every 48 hours, your password is needed once to turn them back on.")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                }
-                Section("Use fingerprint for") {
-                    ForEach(Switch.allCases) { sw in
-                        SwitchRow(model: model, sw: sw)
-                    }
-                }
-                Section {
-                    LabeledContent {
-                        Button("Change…") { model.openChangePassword() }
-                    } label: {
-                        Text("A login password has been set for this user")
-                    }
-                    LabeledContent {
-                        Button(model.passwordStored ? "Update…" : "Store…") {
-                            model.openSheet(.storePassword(nil))
-                        }
-                    } label: {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Login password for the lock screen")
-                            Text(storedText)
-                                .font(.footnote)
-                                .foregroundStyle(model.passwordStored && !model.passwordValid ? Color(nsColor: .systemOrange) : .secondary)
-                        }
-                    }
+        VStack(alignment: .leading, spacing: SettingsMetrics.groupSpacing) {
+            SettingsGroup { StatusRow(model: model) }
+
+            SettingsGroup(footer: "Use a fingerprint to unlock your Mac, approve administrator requests and run sudo in Terminal. Fingerprints stay on this Mac. After a restart, and every 48 hours, your password is needed once to turn them back on.") {
+                FingerTiles(model: model)
+            }
+
+            SettingsGroup(header: "Use fingerprint for") {
+                ForEach(Array(Switch.allCases.enumerated()), id: \.element) { i, sw in
+                    if i > 0 { SettingsDivider() }
+                    SwitchRow(model: model, sw: sw)
                 }
             }
-            .formStyle(.grouped)
-            .disabled(model.sheet != .none)
 
-            if model.sheet != .none {
-                Color.black.opacity(0.18)
-                    .ignoresSafeArea()
-                    .transition(.opacity)
-                SheetCard(model: model)
-                    .transition(.scale(scale: 0.96).combined(with: .opacity))
+            SettingsGroup {
+                SettingsRow(title: "Fingerprint reader",
+                            subtitle: "If fingers stop being recognised well, measure the reader again.") {
+                    Button("Recalibrate…") { model.startCalibrate() }
+                        .disabled(!model.serviceUsable)
+                }
+            }
+
+            SettingsGroup {
+                SettingsRow(title: "A login password has been set for this user") {
+                    Button("Change…") { model.openChangePassword() }
+                }
+                SettingsDivider()
+                SettingsRow(title: "Login password for the lock screen", subtitle: storedText) {
+                    Button(model.passwordStored ? "Update…" : "Store…") {
+                        model.openSheet(.storePassword(nil))
+                    }
+                    .disabled(!model.serviceUsable)
+                }
             }
         }
-        .animation(.easeOut(duration: 0.18), value: model.sheet)
-        .frame(minWidth: 560, idealWidth: 668, minHeight: 520)
+        .padding(SettingsMetrics.pageInset)
+        .frame(width: SettingsMetrics.paneWidth, alignment: .topLeading)
+        .sheet(isPresented: Binding(get: { model.sheet != .none },
+                                    set: { if !$0 { model.closeSheet() } })) {
+            SheetCard(model: model)
+        }
     }
 
     private var storedText: String {
-        if !model.passwordStored { return "Not stored. Needed to unlock and for autofill." }
+        if !model.passwordStored { return "Not stored. Needed to unlock and for password prompts." }
         if !model.passwordValid { return "Out of date. Update it after changing your login password." }
         return "Stored in the System keychain, readable only by the system."
     }
 }
 
-// MARK: - banner
+// MARK: - status (always present, so the page height never changes)
 
-struct BannerRow: View {
+struct StatusRow: View {
     @ObservedObject var model: PaneModel
 
     var body: some View {
         HStack(alignment: .center, spacing: 10) {
-            Image(systemName: "info.circle")
-                .font(.system(size: 18))
-                .foregroundStyle(Color.accentColor)
-            Text(model.banner.text)
-                .fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 8)
+            Image(systemName: ok ? "checkmark.circle.fill" : "exclamationmark.circle.fill")
+                .font(.system(size: 17))
+                .foregroundStyle(ok ? Color(nsColor: .systemGreen) : Color(nsColor: .systemOrange))
+            Text(text)
+                .lineLimit(2)
+                .frame(maxWidth: .infinity, minHeight: 32, alignment: .leading)
             if let b = model.banner.button {
                 Button(b) { model.bannerAction() }
             }
         }
-        .padding(.vertical, 2)
+        .padding(.horizontal, SettingsMetrics.rowInsetH)
+        .padding(.vertical, SettingsMetrics.rowInsetV)
+        .frame(height: 52)
+    }
+
+    private var ok: Bool { model.banner == .none }
+
+    private var text: String {
+        if !model.loaded { return "Checking the fingerprint reader…" }
+        if ok {
+            return model.fingers.isEmpty ? "The fingerprint reader is ready. Add a fingerprint to start."
+                                         : "Fingerprint is on and ready."
+        }
+        return model.banner.text
     }
 }
 
-// MARK: - fingers
+// MARK: - fingers (like Apple's Touch ID pane)
 
 struct FingerTiles: View {
     @ObservedObject var model: PaneModel
 
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(alignment: .top, spacing: 18) {
+            HStack(alignment: .top, spacing: 8) {
                 ForEach(model.fingers) { f in
                     FingerTile(model: model, finger: f)
                 }
                 AddTile { model.openSheet(.enrollName) }
-                    .disabled(model.banner == .noService || model.banner == .noReader)
+                    .disabled(!model.serviceUsable || model.banner == .noReader)
             }
-            .padding(.vertical, 8)
-            .padding(.horizontal, 4)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 14)
         }
+        .frame(height: 124)
     }
 }
 
@@ -112,55 +127,76 @@ struct FingerTile: View {
     @ObservedObject var model: PaneModel
     let finger: Finger
     @State private var hovering = false
+    @State private var editing = false
     @State private var name = ""
-    @FocusState private var editing: Bool
+    @FocusState private var focused: Bool
 
     var body: some View {
-        VStack(spacing: 6) {
+        VStack(spacing: 8) {
             ZStack(alignment: .topLeading) {
                 Circle()
-                    .fill(Color(nsColor: .controlBackgroundColor))
-                    .overlay(Circle().strokeBorder(Color.secondary.opacity(0.25), lineWidth: 1))
-                    .frame(width: 62, height: 62)
-                    .overlay(FingerprintSymbol(size: 34))
-                if hovering {
+                    .fill(Color.primary.opacity(0.06))
+                    .frame(width: 64, height: 64)
+                    .overlay(FingerprintSymbol(size: 36))
+                if hovering && !editing {
                     Button {
                         model.openSheet(.delete(finger))
                     } label: {
-                        Image(systemName: "xmark")
-                            .font(.system(size: 8, weight: .bold))
-                            .foregroundStyle(Color(nsColor: .windowBackgroundColor))
-                            .frame(width: 20, height: 20)
-                            .background(Circle().fill(Color.secondary))
-                            .shadow(color: .black.opacity(0.3), radius: 1, y: 1)
+                        Image(systemName: "xmark.circle.fill")
+                            .font(.system(size: 18))
+                            .symbolRenderingMode(.palette)
+                            .foregroundStyle(Color(nsColor: .windowBackgroundColor), Color.secondary)
                     }
                     .buttonStyle(.plain)
-                    .offset(x: -4, y: -4)
+                    .offset(x: -5, y: -5)
                     .help("Delete “\(finger.label)”")
                     .accessibilityLabel("Delete \(finger.label)")
                 }
             }
-            TextField("Name", text: $name)
-                .textFieldStyle(.plain)
-                .multilineTextAlignment(.center)
-                .font(.callout)
-                .frame(width: 90)
-                .focused($editing)
-                .onSubmit { model.rename(finger, to: name) }
-                .onChange(of: editing) { now in
-                    if !now { model.rename(finger, to: name) }
+            .frame(width: 64, height: 64)
+
+            ZStack {
+                if editing {
+                    TextField("", text: $name)
+                        .labelsHidden()
+                        .textFieldStyle(.roundedBorder)
+                        .multilineTextAlignment(.center)
+                        .focused($focused)
+                        .onSubmit(commit)
+                        .onExitCommand { editing = false; name = finger.label }
+                        .onChange(of: focused) { f in if !f { commit() } }
+                } else {
+                    Text(finger.label)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                        .frame(maxWidth: .infinity)
+                        .contentShape(Rectangle())
+                        .onTapGesture { startEditing() }
                 }
-            if finger.learned > 0 {
-                Text("Improved \(finger.learned)×")
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-                    .help("Areas of this finger learned while you used it")
             }
+            .frame(width: 100, height: 22)
         }
-        .frame(width: 96)
+        .frame(width: 104)
         .onHover { hovering = $0 }
-        .onAppear { name = finger.label }
-        .onChange(of: finger.label) { name = $0 }
+        .help(tooltip)
+    }
+
+    private var tooltip: String {
+        var t = "\(finger.label) - click the name to rename it"
+        if finger.learned > 0 { t += "\nRecognition improved \(finger.learned)× from use" }
+        return t
+    }
+
+    private func startEditing() {
+        name = finger.label
+        editing = true
+        DispatchQueue.main.async { focused = true }
+    }
+
+    private func commit() {
+        guard editing else { return }
+        editing = false
+        model.rename(finger, to: name)
     }
 }
 
@@ -169,16 +205,16 @@ struct AddTile: View {
 
     var body: some View {
         Button(action: action) {
-            VStack(spacing: 6) {
+            VStack(spacing: 8) {
                 Circle()
                     .strokeBorder(Color.secondary.opacity(0.6), style: StrokeStyle(lineWidth: 1, dash: [3, 3]))
-                    .frame(width: 62, height: 62)
-                    .overlay(Image(systemName: "plus").font(.system(size: 18)).foregroundStyle(.secondary))
+                    .frame(width: 64, height: 64)
+                    .overlay(Image(systemName: "plus").font(.system(size: 20)).foregroundStyle(.secondary))
                 Text("Add Fingerprint")
-                    .font(.callout)
-                    .foregroundStyle(.primary)
+                    .lineLimit(1)
+                    .frame(height: 22)
             }
-            .frame(width: 96)
+            .frame(width: 104)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -192,38 +228,20 @@ struct SwitchRow: View {
     let sw: Switch
 
     var body: some View {
-        let on = Binding<Bool>(
-            get: { model.binding(for: sw) },
-            set: { model.toggle(sw, to: $0) })
-        HStack(alignment: .center) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(sw.title)
-                Text(note)
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+        SettingsRow(title: sw.title, subtitle: sw.note) {
+            HStack(spacing: 8) {
+                ProgressView().controlSize(.small).opacity(model.busySwitches.contains(sw) ? 1 : 0)
+                Toggle("", isOn: Binding(get: { model.binding(for: sw) },
+                                         set: { model.toggle(sw, to: $0) }))
+                    .labelsHidden()
+                    .toggleStyle(.switch)
+                    .disabled(!enabled)
+                    .help(sw.systemWide && !model.isAdmin ? "Only an administrator can change this." : "")
             }
-            Spacer(minLength: 12)
-            if model.busySwitches.contains(sw) {
-                ProgressView().controlSize(.small)
-            }
-            Toggle(sw.title, isOn: on)
-                .labelsHidden()
-                .toggleStyle(.switch)
-                .disabled(!enabled)
         }
     }
 
     private var enabled: Bool {
-        if model.busySwitches.contains(sw) { return false }
-        if case .noService = model.banner { return false }
-        if case .oldService = model.banner { return false }
-        if sw.systemWide && !model.isAdmin { return false }
-        return true
-    }
-
-    private var note: String {
-        if sw.systemWide && !model.isAdmin { return sw.note + " Only an administrator can change this." }
-        return sw.note
+        model.serviceUsable && !model.busySwitches.contains(sw) && (!sw.systemWide || model.isAdmin)
     }
 }

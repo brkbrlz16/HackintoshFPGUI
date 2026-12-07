@@ -3,8 +3,8 @@
 # Sourced by scripts/build.sh, scripts/build-pkg.sh and the CI workflow.
 
 PROJECT_NAME="HackintoshFPGUI"                 # repo, package and folder name
-VERSION="0.1.2"
-NEEDS_INFRA="0.13.0"                           # HackintoshFP (the service) this GUI expects
+VERSION="0.1.3"
+NEEDS_INFRA="0.13.5"                           # HackintoshFP (the service) this GUI expects
 
 # The System Settings pane
 PANE_TITLE="Fingerprint & Password"            # sidebar label and window title
