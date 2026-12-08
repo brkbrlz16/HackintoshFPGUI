@@ -13,13 +13,14 @@ struct Finger: Identifiable, Equatable {
 
 /// The switches under "Use fingerprint for".
 enum Switch: String, CaseIterable, Identifiable {
-    case unlock, autofill, admin, sudo, lockMessage
+    case unlock, wake, autofill, admin, sudo, lockMessage
 
     var id: String { rawValue }
 
     var key: String {
         switch self {
         case .unlock: return HFP_SET_UNLOCK
+        case .wake: return HFP_SET_WAKE
         case .autofill: return HFP_SET_AUTOFILL
         case .admin: return HFP_SET_ADMIN
         case .sudo: return HFP_SET_SUDO
@@ -30,6 +31,7 @@ enum Switch: String, CaseIterable, Identifiable {
     var title: String {
         switch self {
         case .unlock: return "Unlocking your Mac"
+        case .wake: return "Waking your Mac from sleep"
         case .autofill: return "Filling macOS password prompts"
         case .admin: return "Approving administrator requests"
         case .sudo: return "Using sudo in Terminal"
@@ -40,6 +42,7 @@ enum Switch: String, CaseIterable, Identifiable {
     var note: String {
         switch self {
         case .unlock: return "Also wakes the display when it has gone dark."
+        case .wake: return "Touch the reader to wake your Mac; the next touch unlocks it. The reader stays on while your Mac sleeps."
         case .autofill: return "Types your login password when macOS asks for it: opening Passwords, or Safari’s Other Passwords…"
         case .admin: return "For all administrators of this Mac."
         case .sudo: return "For all users of this Mac."
@@ -48,7 +51,7 @@ enum Switch: String, CaseIterable, Identifiable {
     }
 
     /// Whole-Mac switches: an administrator and their password.
-    var systemWide: Bool { self == .admin || self == .sudo || self == .lockMessage }
+    var systemWide: Bool { self == .admin || self == .sudo || self == .lockMessage || self == .wake }
     /// Needs the stored login password (the agent types it).
     var needsStoredPassword: Bool { self == .unlock || self == .autofill }
 }
@@ -102,7 +105,7 @@ enum Sheet: Equatable {
 
 enum CalibratePhase: Equatable { case off, touch, done }
 
-enum EnrollPhase: Equatable { case starting, place, lift, calibrating }
+enum EnrollPhase: Equatable { case starting, place, lift, calibrating, adjust }
 
 final class PaneModel: ObservableObject {
     @Published var fingers: [Finger] = []
@@ -341,7 +344,8 @@ final class PaneModel: ObservableObject {
         readySince = Date()
         sheetError = ""
         sheet = .enrolling
-        HFPClient.shared.send(HFP_OP_ENROLL, [HFP_KEY_LABEL: name, HFP_KEY_PASSWORD: password]) { [weak self] r in
+        HFPClient.shared.send(HFP_OP_ENROLL, [HFP_KEY_LABEL: name, HFP_KEY_PASSWORD: password,
+                                              HFP_KEY_PAUSE: true]) { [weak self] r in
             guard let self, self.sheet == .enrolling else { return }
             if let r, r.ok {
                 self.enrollStage = self.enrollStages
@@ -360,6 +364,14 @@ final class PaneModel: ObservableObject {
 
     func cancelEnroll() {
         HFPClient.shared.send(HFP_OP_CANCEL)
+    }
+
+    /// "Adjust Your Grip" -> Continue: the service starts the second round.
+    func continueEnroll() {
+        enrollPhase = .place
+        enrollRound = 2
+        enrollRetry = ""
+        HFPClient.shared.send(HFP_OP_CONTINUE)
     }
 
     // MARK: - recalibrate
@@ -392,6 +404,7 @@ final class PaneModel: ObservableObject {
         guard sheet == .enrolling else { return }
         switch m.event {
         case HFP_EV_PLACE:
+            if enrollPhase == .adjust { return }
             if m.int(HFP_KEY_ROUND) > 0 { enrollRound = m.int(HFP_KEY_ROUND) }
             // keep "Getting Ready – keep your finger off" readable for a moment
             let wait = 1.5 - Date().timeIntervalSince(readySince)
@@ -405,6 +418,7 @@ final class PaneModel: ObservableObject {
                 enrollPhase = .place
             }
         case HFP_EV_LIFT:
+            if enrollPhase == .adjust { return }
             enrollPhase = .lift
         case HFP_EV_PROGRESS:
             enrollStage = m.int(HFP_KEY_STAGE)
@@ -416,6 +430,10 @@ final class PaneModel: ObservableObject {
         case HFP_EV_CALIBRATING:
             if enrollPhase != .calibrating { readySince = Date() }
             enrollPhase = .calibrating
+        case HFP_EV_ADJUST:
+            enrollPhase = .adjust
+            enrollRound = 2
+            enrollRetry = ""
         default:
             break
         }
@@ -447,6 +465,10 @@ final class PaneModel: ObservableObject {
     }
 
     // MARK: - helpers
+
+    func openHelp() {
+        if let u = URL(string: BuildConfig.helpURL) { NSWorkspace.shared.open(u) }
+    }
 
     func openAccessibility() {
         if let u = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {

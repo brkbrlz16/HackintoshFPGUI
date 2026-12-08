@@ -4,7 +4,7 @@
 // A small background app (one per login session, started by a LaunchAgent). It says hello to
 // hfpd; when an administrator request needs a finger, hfpd asks it to show the panel, updates
 // it after a miss, and closes it when the request ends. The panel never sees a password: its
-// buttons only tell hfpd "use the password instead" or "cancel the request".
+// one button only tells hfpd "use the password instead".
 
 import AppKit
 

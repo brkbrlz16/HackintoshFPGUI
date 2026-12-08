@@ -232,6 +232,10 @@ struct EnrollingCard: View {
                 Spacer()
                 Button(model.sheetError.isEmpty ? "Cancel" : "Close") { model.closeSheet() }
                     .keyboardShortcut(.cancelAction)
+                if model.enrollPhase == .adjust && model.sheetError.isEmpty {
+                    Button("Continue") { model.continueEnroll() }
+                        .keyboardShortcut(.defaultAction)
+                }
             }
         }
         .onChange(of: model.enrollRetry) { r in
@@ -248,17 +252,21 @@ struct EnrollingCard: View {
         return min(Ridges.big.count, Int((Double(model.enrollStage) / Double(stages) * Double(Ridges.big.count)).rounded()))
     }
 
+    // Wording after Apple's Touch ID setup.
     private var title: String {
-        if model.enrollPhase == .calibrating || model.enrollPhase == .starting { return "Getting Ready" }
-        if model.enrollRound >= 2 { return "Adjust Your Grip" }
-        return model.enrollPhase == .lift ? "Lift Your Finger" : "Place Your Finger"
+        switch model.enrollPhase {
+        case .calibrating, .starting: return "Getting Ready"
+        case .adjust: return "Adjust Your Grip"
+        case .place, .lift: return model.enrollRound >= 2 ? "Adjust Your Grip" : "Place Your Finger"
+        }
     }
 
     private var text: String {
         switch model.enrollPhase {
         case .calibrating, .starting: return "Keep your finger off the reader for a moment."
-        case .lift: return model.enrollRound >= 2 ? "Lift, then place the edges of your finger." : "Lift, then rest your finger again, moving it a little each time."
-        case .place: return model.enrollRound >= 2 ? "Place the edges of your finger on the reader." : "Rest your finger on the reader, then lift it. Repeat, moving it a little each time."
+        case .adjust: return "Next, place the edges of your fingertip on the reader, instead of the centre."
+        case .place, .lift: return model.enrollRound >= 2 ? "Place the edges of your fingertip on the reader."
+                                                         : "Lift and rest your finger on the reader repeatedly."
         }
     }
 }

@@ -3,8 +3,8 @@
 # Sourced by scripts/build.sh, scripts/build-pkg.sh and the CI workflow.
 
 PROJECT_NAME="HackintoshFPGUI"                 # repo, package and folder name
-VERSION="0.1.3"
-NEEDS_INFRA="0.13.5"                           # HackintoshFP (the service) this GUI expects
+VERSION="0.1.4"
+NEEDS_INFRA="0.14.0"                           # HackintoshFP (the service) this GUI expects
 
 # The System Settings pane
 PANE_TITLE="Fingerprint & Password"            # sidebar label and window title
@@ -19,6 +19,7 @@ PROMPT_EXEC="hfp-prompt"
 PROMPT_ID="org.hackintoshfp.prompt"            # bundle id and LaunchAgent label
 
 PKG_ID="org.hackintoshfp.gui"
+HELP_URL="https://github.com/brkbrlz16/HackintoshFPGUI"   # the pane's "?" button
 GUI_SUPPORT="/Library/Application Support/$PROJECT_NAME"
 
 MIN_MACOS="13.0"

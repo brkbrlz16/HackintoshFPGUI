@@ -6,7 +6,11 @@ cd "$(dirname "$0")/.."
 # shellcheck source=../config.sh
 source ./config.sh
 
-XML_TITLE="${PANE_TITLE//&/&amp;}"   # "Fingerprint & Password" inside a plist
+# "Fingerprint & Password" inside a plist (sed, not ${//}: newer bash treats & specially)
+XML_TITLE="$(printf '%s' "$PANE_TITLE" | sed -e 's/&/\&amp;/g')"
+# The sidebar label: a leading space (the gap after the icon, as HuaweiSMC's) and no-break
+# spaces inside, so System Settings can't wrap the name onto two lines.
+XML_LABEL=" $(printf '%s' "$XML_TITLE" | sed -e 's/ /\&#160;/g')"
 B=build
 rm -rf "$B"
 mkdir -p "$B/gen"
@@ -20,6 +24,7 @@ enum BuildConfig {
     static let needsInfra = "$NEEDS_INFRA"
     static let paneTitle = "$PANE_TITLE"
     static let promptID = "$PROMPT_ID"
+    static let helpURL = "$HELP_URL"
 }
 SWIFT
 
@@ -85,7 +90,7 @@ cat > "$P/Info.plist" <<PLIST
   <key>CFBundleVersion</key><string>$VERSION</string>
   <key>CFBundleIconFile</key><string>PaneIcon</string>
   <key>NSPrefPaneIconFile</key><string>SidebarIcon</string>
-  <key>NSPrefPaneIconLabel</key><string> $XML_TITLE</string>
+  <key>NSPrefPaneIconLabel</key><string>$XML_LABEL</string>
   <key>NSPrincipalClass</key><string>$PANE_CLASS</string>
   <key>LSMinimumSystemVersion</key><string>$MIN_MACOS</string>
   <key>NSHumanReadableCopyright</key><string>$PROJECT_NAME $VERSION - GPL-2.0-or-later</string>

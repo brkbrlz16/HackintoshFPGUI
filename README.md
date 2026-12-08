@@ -13,9 +13,12 @@ This repo is only the GUI. It talks to HackintoshFP's service (`hfpd`) and needs
 
 - Your fingerprints as tiles: click a name to rename it, hover and click **×**
   to delete it (asks for your password), **Add Fingerprint** to enroll one
-  (name, password, then the ridges light up as you touch the reader).
+  (name, password, then the ridges light up as you touch the reader; halfway, an
+  "Adjust Your Grip" screen asks for the edges of your fingertip, then Continue).
 - **Use fingerprint for**:
   - Unlocking your Mac (a touch also wakes a display that has gone dark)
+  - Waking your Mac from sleep (whole Mac: the reader stays on during sleep, a
+    touch wakes the Mac and the next touch unlocks it)
   - Filling macOS password prompts (types your login password where macOS
     asks for it: opening Passwords, Safari's Other Passwords…)
   - Approving administrator requests (whole Mac, an administrator's password)
@@ -33,9 +36,10 @@ This repo is only the GUI. It talks to HackintoshFP's service (`hfpd`) and needs
 
 **The administrator-request panel**: when an app asks for an administrator, a
 panel shows the app's icon and name, what it's asking for, and the fingerprint
-symbol. Touch the reader to approve. **Use Password…** brings up macOS's normal
-password dialog. **Cancel** cancels the request. After a miss it shakes and says
-how many tries are left. The same panel appears when you run **sudo** in
+symbol. Touch the reader to approve, or choose **Use Password…** (or press Esc)
+for macOS's normal password dialog, where Cancel ends the request. There's no
+Cancel in the panel itself: macOS doesn't let it end a request. After a miss it
+shakes and says how many tries are left. The same panel appears when you run **sudo** in
 Terminal: Use Password… goes back to the password prompt in Terminal. Without
 this app installed, the service shows its small built-in notice instead.
 
@@ -50,6 +54,9 @@ Layout and sidebar icon follow HuaweiSMCGUI, where they're proven on Tahoe:
 - The sidebar icon is an asset-catalog image (`SidebarIcon`) with the tile
   centred and a 10% margin all round. The sidebar label starts with a space,
   which gives the gap between icon and name.
+
+The **?** at the bottom right opens this repository (`HELP_URL` in
+`config.sh`).
 
 ## Install
 

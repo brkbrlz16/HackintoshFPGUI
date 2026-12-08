@@ -7,7 +7,6 @@ import AppKit
 struct PromptView: View {
     @ObservedObject var state: PromptState
     var usePassword: () -> Void
-    var cancel: () -> Void
 
     var body: some View {
         VStack(spacing: 0) {
@@ -50,12 +49,10 @@ struct PromptView: View {
                 .accessibilityHidden(state.retry.isEmpty)
 
             VStack(spacing: 8) {
+                // No Cancel: macOS doesn't let us end the request from here (it would only open
+                // the password dialog anyway). Esc = Use Password, where macOS's Cancel works.
                 Button(action: usePassword) {
                     Text("Use Password…").frame(maxWidth: .infinity)
-                }
-                .controlSize(.large)
-                Button(action: cancel) {
-                    Text("Cancel").frame(maxWidth: .infinity)
                 }
                 .controlSize(.large)
                 .keyboardShortcut(.cancelAction)

@@ -110,8 +110,7 @@ final class PromptController: NSObject, NSApplicationDelegate {
         p.hidesOnDeactivate = false
         p.isReleasedWhenClosed = false
         let view = PromptView(state: state,
-                              usePassword: { [weak self] in self?.answer(HFP_ANSWER_USE_PASSWORD) },
-                              cancel: { [weak self] in self?.answer(HFP_ANSWER_CANCEL) })
+                              usePassword: { [weak self] in self?.answer(HFP_ANSWER_USE_PASSWORD) })
         let host = NSHostingView(rootView: view)
         p.contentView = host
         p.setContentSize(host.fittingSize)

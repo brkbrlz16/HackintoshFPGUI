@@ -52,8 +52,17 @@ struct PaneView: View {
                     .disabled(!model.serviceUsable)
                 }
             }
+
+            HStack {
+                Spacer()
+                HelpButton { model.openHelp() }
+                    .frame(width: 21, height: 21)
+                    .help("Fingerprint & Password help")
+            }
         }
-        .padding(SettingsMetrics.pageInset)
+        .padding(.horizontal, SettingsMetrics.pageInset)
+        .padding(.top, SettingsMetrics.pageTopInset)
+        .padding(.bottom, SettingsMetrics.pageInset)
         .frame(width: SettingsMetrics.paneWidth, alignment: .topLeading)
         .sheet(isPresented: Binding(get: { model.sheet != .none },
                                     set: { if !$0 { model.closeSheet() } })) {
@@ -235,6 +244,7 @@ struct SwitchRow: View {
                                          set: { model.toggle(sw, to: $0) }))
                     .labelsHidden()
                     .toggleStyle(.switch)
+                    .controlSize(.small)                // System Settings' own switch size
                     .disabled(!enabled)
                     .help(sw.systemWide && !model.isAdmin ? "Only an administrator can change this." : "")
             }
@@ -243,5 +253,30 @@ struct SwitchRow: View {
 
     private var enabled: Bool {
         model.serviceUsable && !model.busySwitches.contains(sw) && (!sw.systemWide || model.isAdmin)
+    }
+}
+
+// MARK: - the round "?" button of System Settings' panes
+
+struct HelpButton: NSViewRepresentable {
+    let action: () -> Void
+
+    func makeNSView(context: Context) -> NSButton {
+        let b = NSButton(title: "", target: context.coordinator, action: #selector(Coordinator.click))
+        b.bezelStyle = .helpButton
+        b.setAccessibilityLabel("Help")
+        return b
+    }
+
+    func updateNSView(_ nsView: NSButton, context: Context) {
+        context.coordinator.action = action
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator(action: action) }
+
+    final class Coordinator: NSObject {
+        var action: () -> Void
+        init(action: @escaping () -> Void) { self.action = action }
+        @objc func click() { action() }
     }
 }
