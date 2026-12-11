@@ -251,7 +251,10 @@ struct SwitchRow: View {
                 Toggle("", isOn: Binding(get: { model.binding(for: sw) },
                                          set: { model.toggle(sw, to: $0) }))
                     .labelsHidden()
-                    .toggleStyle(.switch)               // plain switch, as HuaweiSMC's: System Settings' size
+                    .toggleStyle(.switch)
+                    // Tahoe draws switches a size up: "mini" is System Settings' own switch (34 x 15 pt,
+                    // as in Apple's panes and HuaweiSMC's); "small" came out 42 pt, the default 52 pt
+                    .controlSize(.mini)
                     .disabled(!enabled)
                     .help(sw.systemWide && !model.isAdmin ? "Only an administrator can change this." : "")
             }
