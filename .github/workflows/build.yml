@@ -18,7 +18,7 @@ jobs:
           xcrun swiftc --version
           xcrun --sdk macosx --show-sdk-path
 
-      - name: Build (pane + prompt panel, universal)
+      - name: Build (pane + prompt panel, Intel)
         run: bash scripts/build.sh
 
       - name: Check the bundles
@@ -27,7 +27,10 @@ jobs:
           P="build/$PANE_BUNDLE.prefPane"
           A="build/$PROMPT_NAME.app"
           lipo -info "$P/Contents/MacOS/$PANE_EXEC" | grep -q x86_64
-          lipo -info "$P/Contents/MacOS/$PANE_EXEC" | grep -q arm64
+          # sidebar label: U+2005 U+2060 (a gap no line can break after), no plain leading space
+          L="$(plutil -extract NSPrefPaneIconLabel raw -o - "$P/Contents/Info.plist" | xxd -p | tr -d '\n')"
+          echo "sidebar label bytes: $L"
+          case "$L" in e28085e281a0*) ;; *) echo "the sidebar label doesn't start with U+2005 U+2060"; exit 1 ;; esac
           codesign --verify --strict "$P"
           codesign --verify --strict "$A"
           plutil -p "$P/Contents/Info.plist"
@@ -79,9 +82,12 @@ jobs:
           test -x "$GUI_SUPPORT/$PROMPT_NAME.app/Contents/MacOS/$PROMPT_EXEC"
           plutil -lint "/Library/LaunchAgents/$PROMPT_ID.plist"
           pkgutil --pkg-info "$PKG_ID"
+          test -f "/Library/Application Support/HackintoshFP/gui-uninstall"
           sudo "$GUI_SUPPORT/uninstall.sh"
           test ! -e "/Library/PreferencePanes/$PANE_BUNDLE.prefPane"
           test ! -e "/Library/LaunchAgents/$PROMPT_ID.plist"
+          test ! -e "$GUI_SUPPORT"
+          test ! -e "/Library/Application Support/HackintoshFP/gui-uninstall"
 
       - name: Upload the package
         uses: actions/upload-artifact@v4
