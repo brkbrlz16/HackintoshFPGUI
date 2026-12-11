@@ -53,6 +53,13 @@ struct PaneView: View {
                 }
             }
 
+            SettingsGroup {
+                SettingsRow(title: "Uninstall Fingerprint & Password",
+                            subtitle: "Removes the fingerprint service, this pane, your fingerprints and every setting.") {
+                    Button("Uninstall…") { model.openSheet(.uninstall) }
+                }
+            }
+
             HStack {
                 Spacer()
                 HelpButton { model.openHelp() }
@@ -92,6 +99,7 @@ struct StatusRow: View {
                 .frame(maxWidth: .infinity, minHeight: 32, alignment: .leading)
             if let b = model.banner.button {
                 Button(b) { model.bannerAction() }
+                    .disabled(model.working && model.sheet == .none)
             }
         }
         .padding(.horizontal, SettingsMetrics.rowInsetH)

@@ -4,11 +4,26 @@
 chown -R root:wheel "/Library/PreferencePanes/@PANE_BUNDLE@.prefPane" "@GUI_SUPPORT@"
 chown root:wheel "/Library/LaunchAgents/@PROMPT_ID@.plist"
 chmod 644 "/Library/LaunchAgents/@PROMPT_ID@.plist"
+
+# A panel switched off earlier (launchctl disable, or "hfpctl pause") stays off across restarts and
+# reinstalls - launchd remembers it per user. A fresh install means on: clear that note.
+for u in $(dscl . -list /Users UniqueID 2>/dev/null | awk '$2 >= 500 {print $2}'); do
+  launchctl enable "gui/$u/@PROMPT_ID@" 2>/dev/null || true
+done
+
 CU="$(stat -f %u /dev/console 2>/dev/null || echo 0)"
 if [ "$CU" != 0 ]; then
   launchctl bootstrap "gui/$CU" "/Library/LaunchAgents/@PROMPT_ID@.plist" 2>/dev/null \
+    || launchctl asuser "$CU" sudo -u "#$CU" launchctl bootstrap "gui/$CU" "/Library/LaunchAgents/@PROMPT_ID@.plist" 2>/dev/null \
     || launchctl kickstart -k "gui/$CU/@PROMPT_ID@" 2>/dev/null || true
 fi
+
+# Tell HackintoshFP's uninstaller where this GUI's uninstaller is (it removes the GUI too).
+INFRA_SUPPORT="/Library/Application Support/HackintoshFP"
+mkdir -p "$INFRA_SUPPORT"
+echo "@GUI_SUPPORT@/uninstall.sh" > "$INFRA_SUPPORT/gui-uninstall"
+chmod 644 "$INFRA_SUPPORT/gui-uninstall"
+
 # the fingerprint service (HackintoshFP) this GUI drives
 V="$(/usr/local/hack-touchid/bin/hfpctl --version 2>/dev/null | awk '{print $2}')"
 if [ -z "$V" ]; then

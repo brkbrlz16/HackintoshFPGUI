@@ -46,7 +46,7 @@ enum Switch: String, CaseIterable, Identifiable {
         case .autofill: return "Types your login password when macOS asks for it: opening Passwords, or Safari’s Other Passwords…"
         case .admin: return "For all administrators of this Mac."
         case .sudo: return "For all users of this Mac."
-        case .lockMessage: return "“Touch the fingerprint reader to unlock”, or why your password is needed. Replaces your lock-screen message while on."
+        case .lockMessage: return "“Touch the fingerprint reader to unlock” when your Mac locks, or that your password is needed after 48 hours. Your own message shows otherwise."
         }
     }
 
@@ -56,9 +56,39 @@ enum Switch: String, CaseIterable, Identifiable {
     var needsStoredPassword: Bool { self == .unlock || self == .autofill }
 }
 
+/// Why the service doesn't answer, as launchd sees it.
+enum ServiceDown: Equatable {
+    case notInstalled             // no LaunchDaemon / no hfpd
+    case paused                   // sudo hfpctl pause
+    case switchedOff              // "disabled" in launchd: stays stopped, even after a restart
+    case notRunning               // not loaded, or it stopped
+
+    /// Looked up off the main thread (it runs launchctl).
+    static func diagnose() -> ServiceDown {
+        let fm = FileManager.default
+        guard fm.fileExists(atPath: "/Library/LaunchDaemons/org.hackintoshfp.hfpd.plist"),
+              fm.isExecutableFile(atPath: "/usr/local/hack-touchid/bin/hfpd") else { return .notInstalled }
+        if fm.fileExists(atPath: "/usr/local/hack-touchid/paused") { return .paused }
+        let p = Process()
+        let pipe = Pipe()
+        p.executableURL = URL(fileURLWithPath: "/bin/launchctl")
+        p.arguments = ["print-disabled", "system"]
+        p.standardOutput = pipe
+        p.standardError = FileHandle.nullDevice
+        do { try p.run() } catch { return .notRunning }
+        let data = pipe.fileHandleForReading.readDataToEndOfFile()
+        p.waitUntilExit()
+        let out = String(decoding: data, as: UTF8.self)
+        for line in out.split(separator: "\n") where line.contains("\"org.hackintoshfp.hfpd\"") {
+            if line.contains("=> disabled") || line.contains("=> true") { return .switchedOff }
+        }
+        return .notRunning
+    }
+}
+
 enum Banner: Equatable {
     case none
-    case noService                // hfpd not installed / not running
+    case noService(ServiceDown)   // hfpd not installed / not running
     case oldService(String)       // hfpd too old for this pane
     case noReader
     case passwordRequired(String) // Touch ID's rules
@@ -68,7 +98,10 @@ enum Banner: Equatable {
     var text: String {
         switch self {
         case .none: return ""
-        case .noService: return "The fingerprint service isn’t running. Install HackintoshFP \(BuildConfig.needsInfra) or later."
+        case .noService(.notInstalled): return "The fingerprint service isn’t installed. Install HackintoshFP \(BuildConfig.needsInfra) or later."
+        case .noService(.paused): return "Fingerprint is paused, so your Mac uses only your password."
+        case .noService(.switchedOff): return "The fingerprint service is switched off, so it stays stopped, even after a restart."
+        case .noService(.notRunning): return "The fingerprint service isn’t running."
         case .oldService(let v): return "The fingerprint service (\(v)) is older than this pane needs. Install HackintoshFP \(BuildConfig.needsInfra) or later."
         case .noReader: return "The fingerprint reader isn’t responding."
         case .passwordRequired(let why): return "Your password is required to turn on fingerprint \(why)."
@@ -81,7 +114,9 @@ enum Banner: Equatable {
 
     var button: String? {
         switch self {
-        case .noReader, .noService, .oldService: return "Try Again"
+        case .noService(.notInstalled): return "Try Again"
+        case .noService: return "Turn On…"
+        case .noReader, .oldService: return "Try Again"
         case .passwordRequired: return "Enter Password…"
         case .storedOutdated: return "Update…"
         case .noAccessibility(let notRunning): return notRunning ? "Try Again" : "Open Settings…"
@@ -101,6 +136,8 @@ enum Sheet: Equatable {
     case adminPassword(Switch, Bool)
     case password                  // Touch ID's rules: type the password once
     case calibrate                 // measure the empty reader again
+    case useFor                    // after the first finger: what it's used for
+    case uninstall                 // remove everything, this pane included
 }
 
 enum CalibratePhase: Equatable { case off, touch, done }
@@ -131,6 +168,10 @@ final class PaneModel: ObservableObject {
     private var agentAccessibility = true
     private var enrollLabel = ""
     private var readySince = Date.distantPast   // "Getting Ready" stays up at least this long
+    /// The first finger was just added: offer the switches (like a Mac's Touch ID setup).
+    @Published var firstFinger = false
+    /// The password typed to add that finger, kept only until the switches are set (or skipped).
+    private(set) var setupPassword: String?
 
     private var eventToken: UUID?
     private var resetToken: UUID?
@@ -168,9 +209,9 @@ final class PaneModel: ObservableObject {
         HFPClient.shared.send(HFP_OP_SETTINGS_GET) { [weak self] r in
             guard let self else { return }
             self.loaded = true
-            guard let r else { self.banner = .noService; return }
+            guard let r else { self.serviceDown(); return }
             if !r.ok {
-                if r.error == HFP_ERR_BAD_REQUEST { self.serviceTooOld() } else { self.banner = .noService }
+                if r.error == HFP_ERR_BAD_REQUEST { self.serviceTooOld() } else { self.banner = .noService(.notRunning) }
                 return
             }
             var s: [Switch: Bool] = [:]
@@ -199,6 +240,14 @@ final class PaneModel: ObservableObject {
         }
     }
 
+    /// Not answering: find out why (launchctl, off the main thread).
+    private func serviceDown() {
+        DispatchQueue.global(qos: .userInitiated).async {
+            let why = ServiceDown.diagnose()
+            DispatchQueue.main.async { [weak self] in self?.banner = .noService(why) }
+        }
+    }
+
     private func serviceTooOld() {
         HFPClient.shared.send(HFP_OP_STATUS) { [weak self] r in
             self?.banner = .oldService(r?.string(HFP_KEY_VERSION) ?? "?")
@@ -213,6 +262,7 @@ final class PaneModel: ObservableObject {
             case HFP_REASON_RESTART: banner = .passwordRequired("after your Mac restarts")
             case HFP_REASON_48H: banner = .passwordRequired("when it hasn’t been used for 48 hours")
             case HFP_REASON_ATTEMPTS: banner = .passwordRequired("after too many unrecognised fingers")
+            case HFP_REASON_LOGOUT: banner = .passwordRequired("after you log out")
             default: banner = .passwordRequired("")
             }
         } else if passwordStored && !passwordValid {
@@ -231,7 +281,79 @@ final class PaneModel: ObservableObject {
         case .storedOutdated: openSheet(.storePassword(nil))
         case .noAccessibility(let notRunning):
             if notRunning { refresh(checkPassword: false) } else { openAccessibility() }
+        case .noService(.notInstalled): refresh(checkPassword: true)
+        case .noService: turnOnService()
         default: refresh(checkPassword: true)
+        }
+    }
+
+    // MARK: - administrator actions (macOS's own admin dialog; a fingerprint can approve it)
+
+    /// Runs a command as root through macOS's admin dialog. nil = done; "" = cancelled;
+    /// otherwise what went wrong. Off the main thread (the dialog and the command take a while).
+    private static func runAsAdmin(_ command: String, prompt: String) -> String? {
+        let esc = command.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"")
+        let p = Process()
+        let err = Pipe()
+        p.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
+        p.arguments = ["-e", "do shell script \"\(esc)\" with prompt \"\(prompt)\" with administrator privileges"]
+        p.standardOutput = FileHandle.nullDevice
+        p.standardError = err
+        do { try p.run() } catch { return error.localizedDescription }
+        let data = err.fileHandleForReading.readDataToEndOfFile()
+        p.waitUntilExit()
+        if p.terminationStatus == 0 { return nil }
+        let text = String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+        if text.contains("(-128)") { return "" }                 // the person cancelled
+        // osascript: "0:42: execution error: <the script's stderr> (1)"
+        var msg = text
+        if let r = msg.range(of: "execution error: ") { msg = String(msg[r.upperBound...]) }
+        if let r = msg.range(of: " (", options: .backwards), msg.hasSuffix(")") { msg = String(msg[..<r.lowerBound]) }
+        return msg.isEmpty ? "It didn’t work." : msg
+    }
+
+    /// Banner "Turn On…": switch the service and its helpers back on in launchd and start them
+    /// (sudo hfpctl resume - also restores the switches a pause turned off).
+    func turnOnService() {
+        working = true
+        DispatchQueue.global(qos: .userInitiated).async {
+            let r = PaneModel.runAsAdmin("/usr/local/hack-touchid/bin/hfpctl resume",
+                                    prompt: "Fingerprint & Password wants to turn the fingerprint service back on.")
+            DispatchQueue.main.async { [weak self] in
+                guard let self else { return }
+                self.working = false
+                if let r, !r.isEmpty { self.showAlert("The fingerprint service couldn’t be turned on. \(r)") }
+                self.refresh(checkPassword: true)
+            }
+        }
+    }
+
+    /// Remove everything: the service (fingers, settings, logs...) and this pane. Then System
+    /// Settings closes (the uninstaller quits it; if it's still running, this does).
+    func uninstallEverything() {
+        let infra = "/usr/local/hack-touchid/bin/hfp-uninstall"
+        let gui = BuildConfig.guiSupport + "/uninstall.sh"
+        let cmd: String
+        if FileManager.default.isExecutableFile(atPath: infra) {
+            cmd = "'\(infra)'"
+        } else {
+            cmd = "/bin/bash '\(gui)'"
+        }
+        working = true
+        sheetError = ""
+        DispatchQueue.global(qos: .userInitiated).async {
+            let r = PaneModel.runAsAdmin(cmd, prompt: "Fingerprint & Password wants to uninstall itself and the fingerprint service.")
+            DispatchQueue.main.async { [weak self] in
+                guard let self else { return }
+                self.working = false
+                if let r {
+                    if !r.isEmpty { self.sheetError = "Not uninstalled: \(r)" }
+                    return
+                }
+                for app in NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.systempreferences") {
+                    _ = app.terminate()
+                }
+            }
         }
     }
 
@@ -245,9 +367,68 @@ final class PaneModel: ObservableObject {
 
     func closeSheet() {
         if sheet == .enrolling || (sheet == .calibrate && working) { cancelEnroll() }
+        if sheet == .uninstall && working { return }     // can't stop it halfway
         sheet = .none
         sheetError = ""
         working = false
+        setupPassword = nil
+        firstFinger = false
+    }
+
+    /// "Fingerprint Is Ready" -> Continue (first finger): what should it be used for?
+    func showUseFor() {
+        sheetError = ""
+        working = false
+        sheet = .useFor
+    }
+
+    /// The switches this person may turn on, in the pane's order.
+    var useForChoices: [Switch] {
+        Switch.allCases.filter { !$0.systemWide || isAdmin }
+    }
+
+    /// Turn on the chosen switches: the stored login password first (the lock screen and
+    /// password prompts type it), then each switch; whole-Mac ones with the password.
+    func applyUseFor(_ chosen: [Switch], password typed: String) {
+        let pw = typed.isEmpty ? (setupPassword ?? "") : typed
+        guard !chosen.isEmpty else { closeSheet(); return }
+        guard !pw.isEmpty else { sheetError = "Enter your password."; return }
+        working = true
+        sheetError = ""
+        var steps: [(String, [String: Any])] = []
+        if chosen.contains(where: { $0.needsStoredPassword || $0 == .admin }) && (!passwordStored || !passwordValid) {
+            steps.append((HFP_OP_PW_SET, [HFP_KEY_PASSWORD: pw]))
+        }
+        for sw in chosen {
+            var f: [String: Any] = [HFP_KEY_SETTING: sw.key, HFP_KEY_VALUE: true]
+            if sw.systemWide { f[HFP_KEY_PASSWORD] = pw }
+            steps.append((HFP_OP_SETTINGS_SET, f))
+        }
+        runSteps(steps)
+    }
+
+    private func runSteps(_ steps: [(String, [String: Any])]) {
+        guard let step = steps.first else {
+            working = false
+            closeSheet()
+            refresh(checkPassword: true)
+            return
+        }
+        let (op, f) = step
+        HFPClient.shared.send(op, f) { [weak self] r in
+            guard let self, self.sheet == .useFor else { return }
+            guard let r, r.ok else {
+                self.fail(r)
+                self.refresh(checkPassword: true)
+                return
+            }
+            if op == HFP_OP_PW_SET { self.passwordStored = true; self.passwordValid = true }
+            if op == HFP_OP_SETTINGS_SET, let k = f[HFP_KEY_SETTING] as? String,
+               let sw = Switch.allCases.first(where: { $0.key == k }) {
+                self.switches[sw] = true
+            }
+            self.runSteps(Array(steps.dropFirst()))
+        }
     }
 
     private func fail(_ r: HFPMessage?) {
@@ -343,6 +524,8 @@ final class PaneModel: ObservableObject {
         enrollPhase = .starting
         readySince = Date()
         sheetError = ""
+        firstFinger = fingers.isEmpty
+        setupPassword = firstFinger ? password : nil
         sheet = .enrolling
         HFPClient.shared.send(HFP_OP_ENROLL, [HFP_KEY_LABEL: name, HFP_KEY_PASSWORD: password,
                                               HFP_KEY_PAUSE: true]) { [weak self] r in

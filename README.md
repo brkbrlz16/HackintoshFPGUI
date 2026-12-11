@@ -5,7 +5,8 @@ panel for administrator requests, for HackintoshFP (the
 fingerprint service for the Huawei MateBook 16's Goodix 27c6:5125 reader).
 
 This repo is only the GUI. It talks to HackintoshFP's service (`hfpd`) and needs
-**HackintoshFP 0.13 or later** installed. Without it, the pane opens and says so.
+**HackintoshFP 0.14.1 or later** installed. Without it, the pane opens and says so
+(and, when the service is installed but switched off, offers **Turn On…**).
 
 ## What you get
 
@@ -15,6 +16,9 @@ This repo is only the GUI. It talks to HackintoshFP's service (`hfpd`) and needs
   to delete it (asks for your password), **Add Fingerprint** to enroll one
   (name, password, then the ridges light up as you touch the reader; halfway, an
   "Adjust Your Grip" screen asks for the edges of your fingertip, then Continue).
+  After your **first** finger, a "Use Fingerprint For" sheet offers the switches
+  below, all ticked except waking from sleep - like a Mac's Touch ID setup. Every
+  switch starts off on a new install.
 - **Use fingerprint for**:
   - Unlocking your Mac (a touch also wakes a display that has gone dark)
   - Waking your Mac from sleep (whole Mac: the reader stays on during sleep, a
@@ -23,15 +27,22 @@ This repo is only the GUI. It talks to HackintoshFP's service (`hfpd`) and needs
     asks for it: opening Passwords, Safari's Other Passwords…)
   - Approving administrator requests (whole Mac, an administrator's password)
   - Using sudo in Terminal (whole Mac, an administrator's password)
-  - Showing a hint on the lock screen (whole Mac, an administrator's password)
+  - Showing a hint on the lock screen (whole Mac, an administrator's password):
+    "Touch the fingerprint reader to unlock", or that your password is needed
+    after 48 hours; your own message otherwise
 - Login password: **Change…** opens Apple's own password change, which also
   keeps your keychain in step. Afterwards, update the stored copy here
   (**Update…**); the pane tells you when it's out of date.
 - **Recalibrate…**: measures the empty reader again (keep your finger off,
   then one touch confirms). The fix when every finger matches poorly.
 - Banners when the reader isn't responding, when your password is needed to
-  turn fingerprint back on (after a restart, 48 hours, or 5 misses), or when
-  the unlock helper isn't allowed in Accessibility.
+  turn fingerprint back on (after a restart, 48 hours, 5 misses or logging out),
+  when the unlock helper isn't allowed in Accessibility, or when the service is
+  switched off or paused (**Turn On…** switches it back on, through macOS's admin
+  dialog).
+- **Uninstall…** at the bottom removes everything - the fingerprint service,
+  your fingerprints, every setting, the logs and this pane - then closes System
+  Settings. macOS's own admin dialog approves it (a fingerprint works).
 - Light and dark mode follow the system.
 
 **The administrator-request panel**: when an app asks for an administrator, a
@@ -52,8 +63,10 @@ Layout and sidebar icon follow HuaweiSMCGUI, where they're proven on Tahoe:
   660 pt wide, its height is measured before System Settings reads it, and
   every row is always present so the height never changes.
 - The sidebar icon is an asset-catalog image (`SidebarIcon`) with the tile
-  centred and a 10% margin all round. The sidebar label starts with a space,
-  which gives the gap between icon and name.
+  centred and a 10% margin all round. The sidebar label starts with a
+  four-per-em space (U+2005, as HuaweiSMC's) for the gap between icon and name,
+  then a word joiner (U+2060), and the name's spaces are no-break spaces: the
+  label can't wrap onto a second line.
 
 The **?** at the bottom right opens this repository (`HELP_URL` in
 `config.sh`).
@@ -69,18 +82,18 @@ you after installing.
 
 ## Uninstall
 
+**Uninstall…** in the pane, or `sudo hfp-uninstall`, removes everything: the
+service and this GUI. To remove only the GUI:
 ```sh
 sudo "/Library/Application Support/HackintoshFPGUI/uninstall.sh"
 ```
-This removes only the GUI. Your fingerprints and the service stay
-(`sudo hfp-uninstall` removes those).
 
 ## Building
 
 macOS with Xcode's command line tools:
 
 ```sh
-make        # build/FingerprintPassword.prefPane and build/HFPPrompt.app (universal)
+make        # build/FingerprintPassword.prefPane and build/HFPPrompt.app (Intel; ARCHS in config.sh)
 make pkg    # build/HackintoshFPGUI-<version>.pkg
 ```
 CI (`.github/workflows/build.yml`, runner `macos-26-intel`) builds both, loads

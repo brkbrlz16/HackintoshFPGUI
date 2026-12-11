@@ -44,6 +44,10 @@ struct SheetCard: View {
                          action: on ? "Turn On" : "Turn Off", destructive: false) { model.setSwitch(sw, on, password: $0) }
         case .calibrate:
             CalibrateCard(model: model)
+        case .useFor:
+            UseForCard(model: model)
+        case .uninstall:
+            UninstallCard(model: model)
         case .password:
             PasswordCard(model: model,
                          symbol: "touchid", symbolColor: Color(nsColor: .systemRed),
@@ -279,17 +283,123 @@ struct EnrolledCard: View {
         VStack(spacing: 12) {
             EnrollRidges(lit: Ridges.big.count)
             Text("Fingerprint Is Ready").font(.headline)
-            Text("“\(label)” can now unlock your Mac, approve administrator requests and run sudo in Terminal.")
+            Text(model.firstFinger ? "Next, choose what your fingerprint is used for."
+                                   : "“\(label)” works wherever fingerprint is turned on below.")
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
             HStack {
                 Spacer()
-                Button("Done") { model.closeSheet() }
-                    .keyboardShortcut(.defaultAction)
+                if model.firstFinger {
+                    Button("Continue") { model.showUseFor() }
+                        .keyboardShortcut(.defaultAction)
+                } else {
+                    Button("Done") { model.closeSheet() }
+                        .keyboardShortcut(.defaultAction)
+                }
             }
             .padding(.top, 4)
+        }
+    }
+}
+
+// MARK: - after the first finger: "Use Fingerprint For" (like a Mac's Touch ID setup)
+
+struct UseForCard: View {
+    @ObservedObject var model: PaneModel
+    @State private var chosen: Set<Switch> = []
+    @State private var password = ""
+    @State private var ready = false
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            CardHeader(symbol: "touchid", color: Color(nsColor: .systemRed), title: "Use Fingerprint For",
+                       text: "Choose what your fingerprint can do. You can change this later in Fingerprint & Password.")
+            VStack(alignment: .leading, spacing: 8) {
+                ForEach(model.useForChoices) { sw in
+                    Toggle(isOn: Binding(get: { chosen.contains(sw) },
+                                         set: { if $0 { chosen.insert(sw) } else { chosen.remove(sw) } })) {
+                        Text(sw.title)
+                    }
+                    .toggleStyle(.checkbox)
+                }
+            }
+            .padding(.leading, 4)
+            if chosen.contains(.unlock) || chosen.contains(.autofill) {
+                HStack(alignment: .top) {
+                    Text("Unlocking and password prompts also need “HFP Agent” turned on in Privacy & Security › Accessibility.")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 8)
+                    Button("Open Settings…") { model.openAccessibility() }
+                }
+                .padding(.top, 12)
+            }
+            if model.setupPassword == nil {
+                SecureField("Password", text: $password)
+                    .textFieldStyle(.roundedBorder)
+                    .focused($focused)
+                    .onSubmit(go)
+                    .padding(.top, 12)
+            }
+            ErrorLine(text: model.sheetError)
+            HStack(spacing: 10) {
+                if model.working { ProgressView().controlSize(.small) }
+                Spacer()
+                Button("Not Now") { model.closeSheet() }
+                    .keyboardShortcut(.cancelAction)
+                    .disabled(model.working)
+                Button(action: go) { Text("Turn On").frame(minWidth: 60) }
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(chosen.isEmpty || model.working || (model.setupPassword == nil && password.isEmpty))
+            }
+            .padding(.top, 16)
+        }
+        .onAppear {
+            guard !ready else { return }
+            ready = true
+            // every use ticked; waking from sleep is a power setting, so it starts unticked
+            chosen = Set(model.useForChoices.filter { $0 != .wake })
+            focused = model.setupPassword == nil
+        }
+    }
+
+    private func go() {
+        guard !model.working, !chosen.isEmpty else { return }
+        model.applyUseFor(model.useForChoices.filter { chosen.contains($0) }, password: password)
+    }
+}
+
+// MARK: - uninstall everything
+
+struct UninstallCard: View {
+    @ObservedObject var model: PaneModel
+
+    var body: some View {
+        VStack(spacing: 0) {
+            CardHeader(symbol: "trash", color: Color(nsColor: .systemRed),
+                       title: "Uninstall Fingerprint & Password?",
+                       text: "This removes the fingerprint service and this pane completely: your fingerprints, every setting, the stored login password and the logs. sudo, administrator requests and the lock screen go back to your password only. System Settings closes when it’s done.")
+            ErrorLine(text: model.sheetError)
+            HStack(spacing: 10) {
+                if model.working {
+                    ProgressView().controlSize(.small)
+                    Text("Uninstalling…").font(.callout).foregroundStyle(.secondary)
+                }
+                Spacer()
+                Button("Cancel") { model.closeSheet() }
+                    .keyboardShortcut(.cancelAction)
+                    .disabled(model.working)
+                Button(role: .destructive) { model.uninstallEverything() } label: {
+                    Text("Uninstall…").frame(minWidth: 60)
+                }
+                .keyboardShortcut(.defaultAction)
+                .disabled(model.working)
+            }
+            .padding(.top, 16)
         }
     }
 }

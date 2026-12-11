@@ -1,16 +1,27 @@
 #!/bin/bash
 # Remove @PROJECT_NAME@: the Fingerprint & Password pane and the administrator-request panel.
-# The fingerprint service (HackintoshFP) and your fingers stay; sudo hfp-uninstall removes those.
 # Run: sudo "@GUI_SUPPORT@/uninstall.sh"
+# (HackintoshFP's own uninstaller, sudo hfp-uninstall - or the pane's Uninstall… button - runs this
+# too, after removing the fingerprint service and everything it kept.)
 set -u
 [ "$(id -u)" = 0 ] || { echo "run with sudo" >&2; exit 1; }
 for u in $(ps -axo uid=,comm= | awk '/@PROMPT_EXEC@$/ {print $1}' | sort -u); do
   launchctl bootout "gui/$u/@PROMPT_ID@" 2>/dev/null
 done
 pkill -x "@PROMPT_EXEC@" 2>/dev/null
-pkill -x "System Settings" 2>/dev/null
+# launchd remembers "keep stopped" (disabled) per user, even for a job that's gone: forget ours
+for u in $(dscl . -list /Users UniqueID 2>/dev/null | awk '$2 >= 500 {print $2}'); do
+  launchctl enable "gui/$u/@PROMPT_ID@" 2>/dev/null
+done
 rm -f "/Library/LaunchAgents/@PROMPT_ID@.plist"
 rm -rf "/Library/PreferencePanes/@PANE_BUNDLE@.prefPane"
-rm -rf "@GUI_SUPPORT@"
+INFRA_SUPPORT="/Library/Application Support/HackintoshFP"
+rm -f "$INFRA_SUPPORT/gui-uninstall"
+rmdir "$INFRA_SUPPORT" 2>/dev/null
 pkgutil --forget "@PKG_ID@" >/dev/null 2>&1 || true
 echo "Removed @PROJECT_NAME@. Administrator requests fall back to the small built-in notice."
+# Last, because the pane's own Uninstall… button runs this from inside System Settings: it
+# keeps an old copy of the pane loaded until it quits.
+rm -rf "@GUI_SUPPORT@"
+pkill -x "System Settings" 2>/dev/null
+exit 0

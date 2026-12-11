@@ -1,5 +1,5 @@
 #!/bin/bash
-# build.sh - compile the pane and the prompt app (universal), into build/
+# build.sh - compile the pane and the prompt app (ARCHS from config.sh), into build/
 # Needs Xcode's command line tools (swiftc). Names come from config.sh.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -8,9 +8,11 @@ source ./config.sh
 
 # "Fingerprint & Password" inside a plist (sed, not ${//}: newer bash treats & specially)
 XML_TITLE="$(printf '%s' "$PANE_TITLE" | sed -e 's/&/\&amp;/g')"
-# The sidebar label: a leading space (the gap after the icon, as HuaweiSMC's) and no-break
-# spaces inside, so System Settings can't wrap the name onto two lines.
-XML_LABEL=" $(printf '%s' "$XML_TITLE" | sed -e 's/ /\&#160;/g')"
+# The sidebar label: the gap after the icon is a four-per-em space (U+2005, as HuaweiSMC's),
+# followed by a word joiner (U+2060) so no line can break after it; the spaces in the name are
+# no-break spaces. The whole label is then one unbreakable line (0.1.4's plain leading space was
+# a break opportunity, and System Settings put the name on a second line).
+XML_LABEL="&#x2005;&#x2060;$(printf '%s' "$XML_TITLE" | sed -e 's/ /\&#160;/g')"
 B=build
 rm -rf "$B"
 mkdir -p "$B/gen"
@@ -25,6 +27,7 @@ enum BuildConfig {
     static let paneTitle = "$PANE_TITLE"
     static let promptID = "$PROMPT_ID"
     static let helpURL = "$HELP_URL"
+    static let guiSupport = "$GUI_SUPPORT"
 }
 SWIFT
 

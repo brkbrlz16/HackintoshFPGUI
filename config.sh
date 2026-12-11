@@ -3,8 +3,8 @@
 # Sourced by scripts/build.sh, scripts/build-pkg.sh and the CI workflow.
 
 PROJECT_NAME="HackintoshFPGUI"                 # repo, package and folder name
-VERSION="0.1.4"
-NEEDS_INFRA="0.14.0"                           # HackintoshFP (the service) this GUI expects
+VERSION="0.1.5"
+NEEDS_INFRA="0.14.1"                           # HackintoshFP (the service) this GUI expects
 
 # The System Settings pane
 PANE_TITLE="Fingerprint & Password"            # sidebar label and window title
@@ -23,4 +23,4 @@ HELP_URL="https://github.com/brkbrlz16/HackintoshFPGUI"   # the pane's "?" butto
 GUI_SUPPORT="/Library/Application Support/$PROJECT_NAME"
 
 MIN_MACOS="13.0"
-ARCHS="x86_64 arm64"                           # universal: the pane loads in System Settings' own process
+ARCHS="x86_64"                                 # Intel only (Hackintosh). For a real Apple Silicon Mac: "x86_64 arm64"
