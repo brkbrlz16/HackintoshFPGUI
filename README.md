@@ -56,7 +56,8 @@ this app installed, the service shows its small built-in notice instead.
 
 The fingerprint symbol in the pane and the panel is macOS's own `touchid` SF
 Symbol, drawn by the system at run time. The enrollment drawing and the sidebar
-icon are this project's own artwork (`Resources/PaneIcon.svg`).
+icon are this project's own artwork: since 0.1.6 the icon (`Resources/PaneIcon.svg`) is the
+enrollment and calibration drawing itself, in red on a light tile.
 
 Layout and sidebar icon follow HuaweiSMCGUI, where they're proven on Tahoe:
 - System Settings sizes an old-style pane once, when it loads. So the page is

@@ -251,8 +251,7 @@ struct SwitchRow: View {
                 Toggle("", isOn: Binding(get: { model.binding(for: sw) },
                                          set: { model.toggle(sw, to: $0) }))
                     .labelsHidden()
-                    .toggleStyle(.switch)
-                    .controlSize(.small)                // System Settings' own switch size
+                    .toggleStyle(.switch)               // plain switch, as HuaweiSMC's: System Settings' size
                     .disabled(!enabled)
                     .help(sw.systemWide && !model.isAdmin ? "Only an administrator can change this." : "")
             }
