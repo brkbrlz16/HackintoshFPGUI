@@ -155,6 +155,12 @@ struct FingerTile: View {
                     .fill(Color.primary.opacity(0.06))
                     .frame(width: 64, height: 64)
                     .overlay(FingerprintSymbol(size: 36))
+                    .overlay(                       // this finger is on the reader (Apple's way)
+                        Circle()
+                            .strokeBorder(Color.accentColor, lineWidth: 3)
+                            .opacity(model.touchedFinger == finger.id ? 1 : 0)
+                            .animation(.easeOut(duration: 0.2), value: model.touchedFinger)
+                    )
                 if hovering && !editing {
                     Button {
                         model.openSheet(.delete(finger))

@@ -177,6 +177,15 @@ final class PaneModel: ObservableObject {
     private var resetToken: UUID?
     private var timer: Timer?
 
+    /// The finger tile that lights up while that finger is on the reader (as Apple's Touch ID
+    /// pane does): the pane asks hfpd "which finger?" over and over while it's on screen.
+    @Published var touchedFinger: Int?
+    private var checkVisible = false      // the pane is selected
+    private var checkRunning = false      // a "which-finger" request is out
+    private var checkPending = false      // a retry is scheduled
+    private var touchedClear: DispatchWorkItem?
+    private static let opWhichFinger = "which-finger"   // HFP_OP_WHICH (HackintoshFP 0.14.10)
+
     init() {
         eventToken = HFPClient.shared.onEvent { [weak self] m in self?.handleEvent(m) }
         resetToken = HFPClient.shared.onReset { [weak self] in self?.refresh(checkPassword: true) }
@@ -191,6 +200,8 @@ final class PaneModel: ObservableObject {
     // MARK: - refresh
 
     func appeared() {
+        checkVisible = true
+        checkFingers()
         refresh(checkPassword: true)
         timer?.invalidate()
         timer = Timer.scheduledTimer(withTimeInterval: 8, repeats: true) { [weak self] _ in
@@ -200,9 +211,66 @@ final class PaneModel: ObservableObject {
     }
 
     func disappeared() {
+        checkVisible = false
+        stopFingerCheck()
         timer?.invalidate()
         timer = nil
         if sheet == .enrolling { cancelEnroll() }
+    }
+
+    // MARK: - which finger is on the reader
+
+    /// Ask hfpd which of this person's fingers is on the reader, again and again while the pane
+    /// is selected and no sheet is open. hfpd counts and logs nothing for it, and gives the
+    /// reader to any real request (the lock screen, sudo, an admin dialog, enrolling, a touch on
+    /// a dark display) at once.
+    func checkFingers() {
+        guard checkVisible, !checkRunning, sheet == .none, !working,
+              !fingers.isEmpty, serviceUsable else {
+            if checkVisible && !checkRunning { retryFingerCheck(after: 2) }
+            return
+        }
+        checkRunning = true
+        HFPClient.shared.send(Self.opWhichFinger, [HFP_KEY_TIMEOUT: 30]) { [weak self] r in
+            guard let self else { return }
+            self.checkRunning = false
+            guard let r, r.ok else {
+                // busy (something real has the reader), an older hfpd, or no reader: later
+                self.retryFingerCheck(after: r?.error == HFP_ERR_BAD_REQUEST ? 60 : 2)
+                return
+            }
+            if r.bool(HFP_KEY_MATCHED) {
+                self.light(r.int(HFP_KEY_ID))
+                self.retryFingerCheck(after: 0.6)
+            } else {
+                self.retryFingerCheck(after: 0.3)
+            }
+        }
+    }
+
+    private func retryFingerCheck(after s: Double) {
+        guard checkVisible, !checkPending else { return }
+        checkPending = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + s) { [weak self] in
+            guard let self else { return }
+            self.checkPending = false
+            self.checkFingers()
+        }
+    }
+
+    private func stopFingerCheck() {
+        // only our own finger check: an enrollment or calibration this pane runs isn't touched
+        if checkRunning && sheet == .none { HFPClient.shared.send(HFP_OP_CANCEL) }
+        touchedClear?.cancel()
+        touchedFinger = nil
+    }
+
+    private func light(_ id: Int) {
+        touchedFinger = id
+        touchedClear?.cancel()
+        let w = DispatchWorkItem { [weak self] in self?.touchedFinger = nil }
+        touchedClear = w
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2, execute: w)
     }
 
     func refresh(checkPassword: Bool) {
