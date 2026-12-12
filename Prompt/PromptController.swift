@@ -20,6 +20,7 @@ final class PromptController: NSObject, NSApplicationDelegate {
     private let state = PromptState()
     private var panel: NSPanel?
     private var safetyTimer: Timer?
+    private var previousApp: NSRunningApplication?   // had the focus before the panel showed
 
     func applicationDidFinishLaunching(_ note: Notification) {
         HFPClient.shared.onEvent { [weak self] m in self?.handle(m) }
@@ -84,6 +85,12 @@ final class PromptController: NSObject, NSApplicationDelegate {
             f.origin.y = screen.visibleFrame.midY - f.height / 2 + screen.visibleFrame.height * 0.12
             panel.setFrame(f, display: false)
         }
+        // remember who had focus (Terminal for sudo, the asking app for an admin request), to
+        // hand it back when the panel goes - as macOS's own panels do
+        if !panel.isVisible {
+            let front = NSWorkspace.shared.frontmostApplication
+            previousApp = front?.processIdentifier == ProcessInfo.processInfo.processIdentifier ? nil : front
+        }
         NSApp.activate(ignoringOtherApps: true)
         panel.makeKeyAndOrderFront(nil)
 
@@ -126,7 +133,20 @@ final class PromptController: NSObject, NSApplicationDelegate {
         if let gen, gen != state.gen { return }
         safetyTimer?.invalidate()
         safetyTimer = nil
+        let wasShown = panel?.isVisible ?? false
         panel?.orderOut(nil)
+        guard wasShown else { return }
+        // give the focus back to the app that had it (Terminal after sudo)
+        if let prev = previousApp, !prev.isTerminated {
+            if #available(macOS 14.0, *) {
+                prev.activate()
+            } else {
+                prev.activate(options: [])
+            }
+        } else if NSApp.isActive {
+            NSApp.hide(nil)
+        }
+        previousApp = nil
     }
 
     private func shakePanel() {

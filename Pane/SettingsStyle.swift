@@ -23,17 +23,19 @@ enum SettingsMetrics {
 }
 
 extension Color {
-    /// Group background: a light card in light mode, a slightly lifted
-    /// surface in dark mode, like System Settings' grouped rows.
+    /// Group background, like System Settings' grouped rows: on Tahoe the pane itself is white in
+    /// light mode and the groups a light gray on it (247 on 255, measured from Apple's Keyboard
+    /// pane), and a slightly lifted surface in dark mode. (0.1.8: light mode was a white card,
+    /// which vanished on Tahoe's white background.)
     static let settingsGroup = Color(nsColor: NSColor(name: nil) { appearance in
         appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
             ? NSColor(white: 1, alpha: 0.05)
-            : NSColor(white: 1, alpha: 0.75)
+            : NSColor(white: 0, alpha: 0.031)
     })
     static let settingsGroupBorder = Color(nsColor: NSColor(name: nil) { appearance in
         appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
             ? NSColor(white: 1, alpha: 0.07)
-            : NSColor(white: 0, alpha: 0.07)
+            : NSColor(white: 0, alpha: 0.04)
     })
     static let settingsSeparator = Color(nsColor: .separatorColor)
 }
