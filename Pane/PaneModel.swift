@@ -67,8 +67,8 @@ enum ServiceDown: Equatable {
     static func diagnose() -> ServiceDown {
         let fm = FileManager.default
         guard fm.fileExists(atPath: "/Library/LaunchDaemons/org.hackintoshfp.hfpd.plist"),
-              fm.isExecutableFile(atPath: "/usr/local/hack-touchid/bin/hfpd") else { return .notInstalled }
-        if fm.fileExists(atPath: "/usr/local/hack-touchid/paused") { return .paused }
+              fm.isExecutableFile(atPath: "/usr/local/hackintoshfp/bin/hfpd") else { return .notInstalled }
+        if fm.fileExists(atPath: "/usr/local/hackintoshfp/paused") { return .paused }
         let p = Process()
         let pipe = Pipe()
         p.executableURL = URL(fileURLWithPath: "/bin/launchctl")
@@ -385,7 +385,7 @@ final class PaneModel: ObservableObject {
     func turnOnService() {
         working = true
         DispatchQueue.global(qos: .userInitiated).async {
-            let r = PaneModel.runAsAdmin("/usr/local/hack-touchid/bin/hfpctl resume",
+            let r = PaneModel.runAsAdmin("/usr/local/hackintoshfp/bin/hfpctl resume",
                                     prompt: "Fingerprint & Password wants to turn the fingerprint service back on.")
             DispatchQueue.main.async { [weak self] in
                 guard let self else { return }
@@ -399,7 +399,7 @@ final class PaneModel: ObservableObject {
     /// Remove everything: the service (fingers, settings, logs...) and this pane. Then System
     /// Settings closes (the uninstaller quits it; if it's still running, this does).
     func uninstallEverything() {
-        let infra = "/usr/local/hack-touchid/bin/hfp-uninstall"
+        let infra = "/usr/local/hackintoshfp/bin/hfp-uninstall"
         let gui = BuildConfig.guiSupport + "/uninstall.sh"
         let cmd: String
         if FileManager.default.isExecutableFile(atPath: infra) {

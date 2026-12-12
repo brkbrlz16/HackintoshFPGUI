@@ -5,7 +5,7 @@ panel for administrator requests, for HackintoshFP (the
 fingerprint service for the Huawei MateBook 16's Goodix 27c6:5125 reader).
 
 This repo is only the GUI. It talks to HackintoshFP's service (`hfpd`) and needs
-**HackintoshFP 0.14.1 or later** installed. Without it, the pane opens and says so
+**HackintoshFP 0.14.13 or later** (0.1.11 looks for it in `/usr/local/hackintoshfp`) installed. Without it, the pane opens and says so
 (and, when the service is installed but switched off, offers **Turn On…**).
 
 ## What you get
@@ -123,6 +123,24 @@ match `PANE_CLASS`. Renaming the GitHub repo itself needs no change here.
 | `Resources/` | the sidebar icon (SVG source + iconset) |
 | `launchd/`, `pkg/`, `scripts/` | LaunchAgent, installer scripts, build scripts |
 
-## Licence
+## Credits and licence
+
+- **[HackintoshFP](https://github.com/brkbrlz16/HackintoshFP)** does the actual work; this
+  pane and the panel only talk to it. Its README lists where its code comes from (Rockytkg's
+  Linux driver, SIGFM, RidgeKey). None of the reader or matcher code is in this repository.
+- **[RidgeKey](https://github.com/labrouss/ridgeKey)** by Konstantinos (labrouss) (MIT, see
+  `LICENSE-RidgeKey.txt`): `Shared/CHFP/hfp-protocol.h` is a copy of HackintoshFP's message
+  protocol, which is modelled on RidgeKey's. Nothing else here comes from RidgeKey.
+- **[HuaweiSMCGUI](https://github.com/brkbrlz16/HuaweiSMCGUI)** (same author): the page
+  layout (`Pane/SettingsStyle.swift`), the way the pane sizes itself in System Settings, the
+  sidebar icon setup and the icon's neutral gray tile.
+- **Apple:** the fingerprint symbol is macOS's own `touchid` SF Symbol, drawn by the system
+  at run time; nothing of Apple's is copied into this repository. The layout imitates
+  Apple's own settings pages by eye.
+- **[hack-touchid](https://github.com/hackintosh-user/hack-touchid)** by hackintosh-user:
+  inspiration for the project as a whole. No code, design or files come from it.
+- **People:** brkbrlz16 (project owner: direction, design decisions, all testing). Written
+  with the help of AI: Claude (Anthropic) wrote most of the code; ChatGPT (OpenAI) helped
+  fix CI build failures.
 
 GPL-2.0-or-later, like HackintoshFP.

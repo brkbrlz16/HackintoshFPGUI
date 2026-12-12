@@ -25,7 +25,7 @@ echo "@GUI_SUPPORT@/uninstall.sh" > "$INFRA_SUPPORT/gui-uninstall"
 chmod 644 "$INFRA_SUPPORT/gui-uninstall"
 
 # the fingerprint service (HackintoshFP) this GUI drives
-V="$(/usr/local/hack-touchid/bin/hfpctl --version 2>/dev/null | awk '{print $2}')"
+V="$(/usr/local/hackintoshfp/bin/hfpctl --version 2>/dev/null | awk '{print $2}')"
 if [ -z "$V" ]; then
   echo "NOTE: HackintoshFP (the fingerprint service) isn't installed - the pane will say so."
 elif [ "$(printf '%s\n%s\n' "@NEEDS_INFRA@" "$V" | sort -V | head -1)" != "@NEEDS_INFRA@" ]; then
