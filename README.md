@@ -4,6 +4,8 @@ The **Fingerprint & Password** pane for System Settings, and the Touch ID-style
 panel for administrator requests, for HackintoshFP (the
 fingerprint service for the Huawei MateBook 16's Goodix 27c6:5125 reader).
 
+<img width="996" height="1003" alt="Screenshot 2026-12-13 at 14 39 42" src="https://github.com/user-attachments/assets/d9b801b1-1904-4f2d-865a-32c0cf040332" />
+
 This repo is only the GUI. It talks to HackintoshFP's service (`hfpd`) and needs
 **HackintoshFP 0.14.13 or later** (0.1.11 looks for it in `/usr/local/hackintoshfp`) installed. Without it, the pane opens and says so
 (and, when the service is installed but switched off, offers **Turn On…**).
