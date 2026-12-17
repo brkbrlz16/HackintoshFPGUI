@@ -4,8 +4,6 @@ The **Fingerprint & Password** pane for System Settings, and the Touch ID-style
 panel for administrator requests, for HackintoshFP (the
 fingerprint service for the Huawei MateBook 16's Goodix 27c6:5125 reader).
 
-<img width="996" height="1003" alt="Screenshot 2026-12-13 at 14 39 42" src="https://github.com/user-attachments/assets/d9b801b1-1904-4f2d-865a-32c0cf040332" />
-
 This repo is only the GUI. It talks to HackintoshFP's service (`hfpd`) and needs
 **HackintoshFP 0.14.13 or later** (0.1.11 looks for it in `/usr/local/hackintoshfp`) installed. Without it, the pane opens and says so
 (and, when the service is installed but switched off, offers **Turn On…**).
@@ -60,7 +58,7 @@ The fingerprint symbol in the pane and the panel is macOS's own `touchid` SF
 Symbol, drawn by the system at run time. The enrollment drawing and the sidebar
 icon are this project's own artwork: since 0.1.6 the icon (`Resources/PaneIcon.svg`) is the
 enrollment and calibration drawing itself (since 0.1.9 every other ring, to stay readable at
-sidebar size), in white on HuaweiSMCGUI's neutral gray tile (0.1.10). While the pane is open, touching the reader lights up the finger that matched, as in Apple's Touch ID pane (needs HackintoshFP 0.14.10).
+sidebar size), in white on HuaweiSMCGUI's neutral gray tile (0.1.10). While the pane is open, touching the sensor lights up the finger that matched (needs HackintoshFP 0.14.10). 0.1.12 rewords the pane and the panel after Apple's Touch ID wording ("sensor", US spelling) and adds a note about the highlight under the fingerprints.
 
 Layout and sidebar icon follow HuaweiSMCGUI, where they're proven on Tahoe:
 - System Settings sizes an old-style pane once, when it loads. So the page is

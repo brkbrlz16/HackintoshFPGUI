@@ -40,7 +40,7 @@ struct PromptView: View {
 
             FingerprintSymbol(size: 48)
                 .padding(.top, 18)
-                .accessibilityLabel("Fingerprint reader")
+                .accessibilityLabel("Fingerprint sensor")
 
             Text(state.retry.isEmpty ? " " : state.retry)
                 .font(.system(size: 11))
@@ -66,8 +66,8 @@ struct PromptView: View {
 
     private var message: String {
         if state.isSudo {
-            return "sudo in \(state.appName) wants to run a command as an administrator. Touch the fingerprint reader to allow this, or use your password in \(state.appName)."
+            return "\(state.appName) is trying to run a command as an administrator. Touch the fingerprint sensor, or click Use Password… to type your password in \(state.appName)."
         }
-        return "\(state.appName) is trying to \(state.action). Touch the fingerprint reader or enter your password to allow this."
+        return "\(state.appName) is trying to \(state.action). Touch the fingerprint sensor or enter your password to allow this."
     }
 }

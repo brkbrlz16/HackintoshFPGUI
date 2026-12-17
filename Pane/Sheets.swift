@@ -31,8 +31,8 @@ struct SheetCard: View {
         case .delete(let f):
             PasswordCard(model: model,
                          symbol: "trash", symbolColor: Color(nsColor: .systemRed),
-                         title: "Delete “\(f.label)”?",
-                         text: "This fingerprint will no longer unlock your Mac or approve requests. Enter your login password to delete it.",
+                         title: "Delete Fingerprint “\(f.label)”?",
+                         text: "“\(f.label)” will no longer unlock your Mac or approve requests. Enter your password to delete it.",
                          action: "Delete", destructive: true) { model.delete(f, password: $0) }
         case .storePassword(let sw):
             StorePasswordCard(model: model, sw: sw)
@@ -40,7 +40,7 @@ struct SheetCard: View {
             PasswordCard(model: model,
                          symbol: "lock.fill", symbolColor: .secondary,
                          title: "\(on ? "Turn On" : "Turn Off") “\(sw.title)”",
-                         text: "This changes a setting for everyone on this Mac. Enter your password to allow this.",
+                         text: "This setting applies to everyone on this Mac. Enter your password to allow this.",
                          action: on ? "Turn On" : "Turn Off", destructive: false) { model.setSwitch(sw, on, password: $0) }
         case .calibrate:
             CalibrateCard(model: model)
@@ -52,7 +52,7 @@ struct SheetCard: View {
             PasswordCard(model: model,
                          symbol: "touchid", symbolColor: Color(nsColor: .systemRed),
                          title: "Turn On Fingerprint",
-                         text: "\(model.banner.text) Enter your login password once to use your fingerprint again.",
+                         text: "\(model.banner.text) Enter your password to turn on fingerprint.",
                          action: "OK", destructive: false) { model.enterPassword($0) }
         }
     }
@@ -173,7 +173,7 @@ struct EnrollNameCard: View {
     var body: some View {
         VStack(spacing: 0) {
             CardHeader(symbol: "touchid", color: Color(nsColor: .systemRed), title: "Add Fingerprint",
-                       text: "Name the finger, then enter your login password to add it.")
+                       text: "Enter a name for this fingerprint and your password.")
             Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 10) {
                 GridRow {
                     Text("Name").gridColumnAlignment(.trailing)
@@ -267,10 +267,10 @@ struct EnrollingCard: View {
 
     private var text: String {
         switch model.enrollPhase {
-        case .calibrating, .starting: return "Keep your finger off the reader for a moment."
-        case .adjust: return "Next, place the edges of your fingertip on the reader, instead of the centre."
-        case .place, .lift: return model.enrollRound >= 2 ? "Place the edges of your fingertip on the reader."
-                                                         : "Lift and rest your finger on the reader repeatedly."
+        case .calibrating, .starting: return "Keep your finger off the sensor for a moment."
+        case .adjust: return "Next, adjust your grip to capture the edges of your fingerprint."
+        case .place, .lift: return model.enrollRound >= 2 ? "Place the edges of your fingertip on the sensor."
+                                                         : "Lift and rest your finger on the sensor repeatedly."
         }
     }
 }
@@ -283,8 +283,8 @@ struct EnrolledCard: View {
         VStack(spacing: 12) {
             EnrollRidges(lit: Ridges.big.count)
             Text("Fingerprint Is Ready").font(.headline)
-            Text(model.firstFinger ? "Next, choose what your fingerprint is used for."
-                                   : "“\(label)” works wherever fingerprint is turned on below.")
+            Text(model.firstFinger ? "Next, choose what you want to use your fingerprint for."
+                                   : "“\(label)” can now be used anywhere fingerprint is turned on.")
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
@@ -316,7 +316,7 @@ struct UseForCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             CardHeader(symbol: "touchid", color: Color(nsColor: .systemRed), title: "Use Fingerprint For",
-                       text: "Choose what your fingerprint can do. You can change this later in Fingerprint & Password.")
+                       text: "You can change these later in Fingerprint & Password settings.")
             VStack(alignment: .leading, spacing: 8) {
                 ForEach(model.useForChoices) { sw in
                     Toggle(isOn: Binding(get: { chosen.contains(sw) },
@@ -329,7 +329,7 @@ struct UseForCard: View {
             .padding(.leading, 4)
             if chosen.contains(.unlock) || chosen.contains(.autofill) {
                 HStack(alignment: .top) {
-                    Text("Unlocking and password prompts also need “HFP Agent” turned on in Privacy & Security › Accessibility.")
+                    Text("To unlock your Mac and autofill passwords, turn on “HFP Agent” in Privacy & Security › Accessibility.")
                         .font(.callout)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -382,7 +382,7 @@ struct UninstallCard: View {
         VStack(spacing: 0) {
             CardHeader(symbol: "trash", color: Color(nsColor: .systemRed),
                        title: "Uninstall Fingerprint & Password?",
-                       text: "This removes the fingerprint service and this pane completely: your fingerprints, every setting, the stored login password and the logs. sudo, administrator requests and the lock screen go back to your password only. System Settings closes when it’s done.")
+                       text: "Your fingerprints, settings, stored login password and logs will be removed, and your Mac will use only your password again. System Settings will quit when uninstalling is complete.")
             ErrorLine(text: model.sheetError)
             HStack(spacing: 10) {
                 if model.working {
@@ -440,17 +440,17 @@ struct CalibrateCard: View {
 
     private var title: String {
         switch model.calibratePhase {
-        case .off: return "Keep Your Finger Off"
-        case .touch: return "Touch the Reader Once"
-        case .done: return "Reader Recalibrated"
+        case .off: return "Don’t Touch the Sensor"
+        case .touch: return "Touch the Sensor"
+        case .done: return "Calibration Complete"
         }
     }
 
     private var text: String {
         switch model.calibratePhase {
-        case .off: return "The reader is measuring itself with nothing on it. Don’t touch it for a moment."
-        case .touch: return "Rest any finger on the reader to confirm the new calibration."
-        case .done: return "If a finger is still recognised poorly, delete it and add it again."
+        case .off: return "The sensor is being calibrated. Keep your fingers off it for a moment."
+        case .touch: return "Touch the sensor with any finger to finish."
+        case .done: return "If a fingerprint still isn’t recognized reliably, delete it and add it again."
         }
     }
 }
@@ -466,7 +466,7 @@ struct StorePasswordCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             CardHeader(symbol: "touchid", color: Color(nsColor: .systemRed), title: title,
-                       text: "This Mac has no Secure Enclave, so after your finger is recognised your login password is typed in for you. It’s kept in the System keychain, readable only by the system.")
+                       text: "Because this Mac doesn’t have a Secure Enclave, your login password is entered for you when your fingerprint is recognized. It’s stored in the System keychain, where only macOS can read it.")
             Text("1. Enter your login password").font(.callout.weight(.semibold))
             SecureField("Password", text: $password)
                 .textFieldStyle(.roundedBorder)
@@ -475,7 +475,7 @@ struct StorePasswordCard: View {
                 .padding(.top, 6)
             Text("2. Allow the unlock helper").font(.callout.weight(.semibold)).padding(.top, 14)
             HStack(alignment: .top) {
-                Text("Turn on “HFP Agent” in Privacy & Security › Accessibility so it can type the password.")
+                Text("Turn on “HFP Agent” in Privacy & Security › Accessibility so it can enter your password.")
                     .font(.callout)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -494,7 +494,7 @@ struct StorePasswordCard: View {
     private var title: String {
         switch sw {
         case .some(.unlock): return "Unlock Your Mac with a Fingerprint"
-        case .some(.autofill): return "Use Your Fingerprint for Autofill"
+        case .some(.autofill): return "Autofill Passwords with Your Fingerprint"
         default: return model.passwordStored ? "Update Your Stored Password" : "Store Your Login Password"
         }
     }

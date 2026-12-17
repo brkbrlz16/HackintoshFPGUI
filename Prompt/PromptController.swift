@@ -201,13 +201,13 @@ struct RequestingApp {
 enum RightNames {
     static func action(for right: String) -> String {
         let table: [(String, String)] = [
-            ("system.preferences.accounts", "unlock Users & Groups"),
-            ("system.preferences.security", "unlock Privacy & Security"),
-            ("system.preferences.datetime", "unlock Date & Time"),
-            ("system.preferences.sharing", "unlock Sharing"),
-            ("system.preferences.network", "unlock Network"),
+            ("system.preferences.accounts", "unlock Users & Groups settings"),
+            ("system.preferences.security", "unlock Privacy & Security settings"),
+            ("system.preferences.datetime", "unlock Date & Time settings"),
+            ("system.preferences.sharing", "unlock Sharing settings"),
+            ("system.preferences.network", "unlock Network settings"),
             ("system.services.systemconfiguration.network", "change network settings"),
-            ("system.preferences.printing", "unlock Printers & Scanners"),
+            ("system.preferences.printing", "unlock Printers & Scanners settings"),
             ("system.print.operator", "change printer settings"),
             ("system.preferences.energysaver", "change energy settings"),
             ("system.preferences.startupdisk", "change the startup disk"),

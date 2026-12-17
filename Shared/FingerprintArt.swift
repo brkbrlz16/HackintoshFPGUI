@@ -83,7 +83,7 @@ struct EnrollRidges: View {
     }
 }
 
-/// "Don't touch the reader now": the grey ridges with a red no-entry sign over them
+/// "Don’t touch the sensor now": the grey ridges with a red no-entry sign over them
 /// (getting ready / calibrating).
 struct NoTouchFingerprint: View {
     var body: some View {
@@ -95,7 +95,7 @@ struct NoTouchFingerprint: View {
                 .foregroundStyle(Color(nsColor: .systemRed))
         }
         .frame(width: 150, height: 170)
-        .accessibilityLabel("Don't touch the fingerprint reader")
+        .accessibilityLabel("Don’t touch the fingerprint sensor")
     }
 }
 

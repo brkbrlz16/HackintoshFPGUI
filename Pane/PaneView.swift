@@ -21,11 +21,11 @@ struct PaneView: View {
         VStack(alignment: .leading, spacing: SettingsMetrics.groupSpacing) {
             SettingsGroup { StatusRow(model: model) }
 
-            SettingsGroup(footer: "Use a fingerprint to unlock your Mac, approve administrator requests and run sudo in Terminal. Fingerprints stay on this Mac. After a restart, and every 48 hours, your password is needed once to turn them back on.") {
+            SettingsGroup(footer: introText) {
                 FingerTiles(model: model)
             }
 
-            SettingsGroup(header: "Use fingerprint for") {
+            SettingsGroup(header: "Use fingerprint for:") {
                 ForEach(Array(Switch.allCases.enumerated()), id: \.element) { i, sw in
                     if i > 0 { SettingsDivider() }
                     SwitchRow(model: model, sw: sw)
@@ -33,8 +33,8 @@ struct PaneView: View {
             }
 
             SettingsGroup {
-                SettingsRow(title: "Fingerprint reader",
-                            subtitle: "If fingers stop being recognised well, measure the reader again.") {
+                SettingsRow(title: "Fingerprint sensor",
+                            subtitle: "If your fingerprints aren’t recognized reliably, recalibrate the sensor.") {
                     Button("Recalibrate…") { model.startCalibrate() }
                         .disabled(!model.serviceUsable)
                 }
@@ -45,7 +45,7 @@ struct PaneView: View {
                     Button("Change…") { model.openChangePassword() }
                 }
                 SettingsDivider()
-                SettingsRow(title: "Login password for the lock screen", subtitle: storedText) {
+                SettingsRow(title: "Stored login password", subtitle: storedText) {
                     Button(model.passwordStored ? "Update…" : "Store…") {
                         model.openSheet(.storePassword(nil))
                     }
@@ -55,7 +55,7 @@ struct PaneView: View {
 
             SettingsGroup {
                 SettingsRow(title: "Uninstall Fingerprint & Password",
-                            subtitle: "Removes the fingerprint service, this pane, your fingerprints and every setting.") {
+                            subtitle: "Removes Fingerprint & Password, your fingerprints and all settings from this Mac.") {
                     Button("Uninstall…") { model.openSheet(.uninstall) }
                 }
             }
@@ -77,10 +77,18 @@ struct PaneView: View {
         }
     }
 
+    private var introText: String {
+        var t = "Use your fingerprint to unlock your Mac, approve administrator requests and use sudo in Terminal. Your password is required after your Mac restarts, or when your fingerprint hasn’t been used for 48 hours."
+        if !model.fingers.isEmpty && model.serviceUsable {
+            t += "\n\nTouch the sensor to see which fingerprint it recognizes."
+        }
+        return t
+    }
+
     private var storedText: String {
-        if !model.passwordStored { return "Not stored. Needed to unlock and for password prompts." }
-        if !model.passwordValid { return "Out of date. Update it after changing your login password." }
-        return "Stored in the System keychain, readable only by the system."
+        if !model.passwordStored { return "Required to unlock your Mac and autofill passwords with your fingerprint." }
+        if !model.passwordValid { return "Out of date. Update it to match your new login password." }
+        return "Stored in the System keychain, where only macOS can read it."
     }
 }
 
@@ -110,10 +118,10 @@ struct StatusRow: View {
     private var ok: Bool { model.banner == .none }
 
     private var text: String {
-        if !model.loaded { return "Checking the fingerprint reader…" }
+        if !model.loaded { return "Checking the fingerprint sensor…" }
         if ok {
-            return model.fingers.isEmpty ? "The fingerprint reader is ready. Add a fingerprint to start."
-                                         : "Fingerprint is on and ready."
+            return model.fingers.isEmpty ? "Add a fingerprint to get started."
+                                         : "Fingerprint is ready."
         }
         return model.banner.text
     }
@@ -205,8 +213,8 @@ struct FingerTile: View {
     }
 
     private var tooltip: String {
-        var t = "\(finger.label) - click the name to rename it"
-        if finger.learned > 0 { t += "\nRecognition improved \(finger.learned)× from use" }
+        var t = "Click the name to rename this fingerprint."
+        if finger.learned > 0 { t += "\nRecognition has improved \(finger.learned) \(finger.learned == 1 ? "time" : "times") with use." }
         return t
     }
 

@@ -32,21 +32,21 @@ enum Switch: String, CaseIterable, Identifiable {
         switch self {
         case .unlock: return "Unlocking your Mac"
         case .wake: return "Waking your Mac from sleep"
-        case .autofill: return "Filling macOS password prompts"
+        case .autofill: return "Autofilling passwords"
         case .admin: return "Approving administrator requests"
         case .sudo: return "Using sudo in Terminal"
-        case .lockMessage: return "Showing a hint on the lock screen"
+        case .lockMessage: return "Showing a message on the lock screen"
         }
     }
 
     var note: String {
         switch self {
-        case .unlock: return "Also wakes the display when it has gone dark."
-        case .wake: return "Touch the reader to wake your Mac; the next touch unlocks it. The reader stays on while your Mac sleeps."
-        case .autofill: return "Types your login password when macOS asks for it: opening Passwords, or Safari’s Other Passwords…"
-        case .admin: return "For all administrators of this Mac."
-        case .sudo: return "For all users of this Mac."
-        case .lockMessage: return "“Touch the fingerprint reader to unlock” when your Mac locks, or that your password is needed after 48 hours. Your own message shows otherwise."
+        case .unlock: return "Touching the sensor also wakes the display."
+        case .wake: return "Touch the sensor to wake and unlock your Mac in one step. The sensor stays on while your Mac is asleep."
+        case .autofill: return "Fills in your login password when macOS asks for it, such as when you open the Passwords app."
+        case .admin: return "Applies to all administrators on this Mac."
+        case .sudo: return "Applies to all users on this Mac."
+        case .lockMessage: return "Shows “Touch the fingerprint sensor to unlock”, or that your password is required. When this is off, your own lock screen message is shown."
         }
     }
 
@@ -100,15 +100,15 @@ enum Banner: Equatable {
         case .none: return ""
         case .noService(.notInstalled): return "The fingerprint service isn’t installed. Install HackintoshFP \(BuildConfig.needsInfra) or later."
         case .noService(.paused): return "Fingerprint is paused, so your Mac uses only your password."
-        case .noService(.switchedOff): return "The fingerprint service is switched off, so it stays stopped, even after a restart."
+        case .noService(.switchedOff): return "The fingerprint service is turned off and won’t start until you turn it back on."
         case .noService(.notRunning): return "The fingerprint service isn’t running."
         case .oldService(let v): return "The fingerprint service (\(v)) is older than this pane needs. Install HackintoshFP \(BuildConfig.needsInfra) or later."
-        case .noReader: return "The fingerprint reader isn’t responding."
+        case .noReader: return "The fingerprint sensor isn’t responding."
         case .passwordRequired(let why): return "Your password is required to turn on fingerprint \(why)."
         case .storedOutdated: return "The stored login password is out of date, so the lock screen can’t use your fingerprint."
         case .noAccessibility(let notRunning):
             return notRunning ? "The unlock helper (HFP Agent) isn’t running, so the lock screen can’t use your fingerprint."
-                              : "Turn on HFP Agent in Privacy & Security › Accessibility so your fingerprint can unlock the lock screen."
+                              : "Turn on HFP Agent in Privacy & Security › Accessibility so your fingerprint can unlock your Mac."
         }
     }
 
@@ -145,6 +145,17 @@ enum CalibratePhase: Equatable { case off, touch, done }
 enum EnrollPhase: Equatable { case starting, place, lift, calibrating, adjust }
 
 final class PaneModel: ObservableObject {
+
+    /// The service's enrolment hints ("same spot as before - move your finger a little"…), in
+    /// Apple's words.
+    static func retryText(_ m: String) -> String {
+        if m.hasPrefix("same spot") { return "Move your finger slightly between each touch." }
+        if m.hasPrefix("too light") { return "Press a little more firmly." }
+        if m.hasPrefix("couldn't read") || m.isEmpty { return "That touch couldn’t be read. Try again." }
+        if m.hasPrefix("not recognised") { return "Not recognized. Try again." }
+        return m
+    }
+
     @Published var fingers: [Finger] = []
     @Published var switches: [Switch: Bool] = [:]
     @Published var busySwitches: Set<Switch> = []
@@ -329,7 +340,7 @@ final class PaneModel: ObservableObject {
             switch reason {
             case HFP_REASON_RESTART: banner = .passwordRequired("after your Mac restarts")
             case HFP_REASON_48H: banner = .passwordRequired("when it hasn’t been used for 48 hours")
-            case HFP_REASON_ATTEMPTS: banner = .passwordRequired("after too many unrecognised fingers")
+            case HFP_REASON_ATTEMPTS: banner = .passwordRequired("after too many unsuccessful attempts")
             case HFP_REASON_LOGOUT: banner = .passwordRequired("after you log out")
             default: banner = .passwordRequired("")
             }
@@ -377,7 +388,7 @@ final class PaneModel: ObservableObject {
         var msg = text
         if let r = msg.range(of: "execution error: ") { msg = String(msg[r.upperBound...]) }
         if let r = msg.range(of: " (", options: .backwards), msg.hasSuffix(")") { msg = String(msg[..<r.lowerBound]) }
-        return msg.isEmpty ? "It didn’t work." : msg
+        return msg.isEmpty ? "The operation couldn’t be completed." : msg
     }
 
     /// Banner "Turn On…": switch the service and its helpers back on in launchd and start them
@@ -415,7 +426,7 @@ final class PaneModel: ObservableObject {
                 guard let self else { return }
                 self.working = false
                 if let r {
-                    if !r.isEmpty { self.sheetError = "Not uninstalled: \(r)" }
+                    if !r.isEmpty { self.sheetError = "Fingerprint & Password couldn’t be uninstalled. \(r)" }
                     return
                 }
                 for app in NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.systempreferences") {
@@ -677,7 +688,7 @@ final class PaneModel: ObservableObject {
             if m.int(HFP_KEY_ROUND) > 0 { enrollRound = m.int(HFP_KEY_ROUND) }
             enrollRetry = ""
         case HFP_EV_RETRY:
-            enrollRetry = m.message.isEmpty ? "Try again." : m.message
+            enrollRetry = PaneModel.retryText(m.message)
         case HFP_EV_CALIBRATING:
             if enrollPhase != .calibrating { readySince = Date() }
             enrollPhase = .calibrating

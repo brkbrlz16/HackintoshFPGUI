@@ -27,8 +27,8 @@ struct HFPMessage {
         switch error {
         case HFP_ERR_BAD_PASSWORD: return "The password is incorrect."
         case HFP_ERR_LOCKED_OUT: return message.isEmpty ? "Too many incorrect passwords. Try again later." : sentence(message)
-        case HFP_ERR_NO_DEVICE: return "The fingerprint reader isn’t responding."
-        case HFP_ERR_BUSY: return "The fingerprint reader is busy. Try again in a moment."
+        case HFP_ERR_NO_DEVICE: return "The fingerprint sensor isn’t responding."
+        case HFP_ERR_BUSY: return "The fingerprint sensor is busy. Try again in a moment."
         case HFP_ERR_NOT_ADMIN: return "Only an administrator can change this."
         case HFP_ERR_TIMEOUT: return "No finger was detected."
         case HFP_ERR_NO_PASSWORD: return "Your login password needs to be stored first."
@@ -37,12 +37,12 @@ struct HFPMessage {
         case HFP_ERR_PASSWORD_REQUIRED: return "Your password is required to turn on fingerprint."
         case "": return "The fingerprint service didn’t answer."
         default:
-            if message.isEmpty { return "Something went wrong (\(error))." }
+            if message.isEmpty { return "An error occurred (\(error))." }
             return sentence(message)
         }
     }
 
-    /// "the reader is busy" -> "The reader is busy."
+    /// "the reader is busy" -> "The sensor is busy."
     private func sentence(_ s: String) -> String {
         guard let first = s.first else { return s }
         let rest = String(s.dropFirst())
