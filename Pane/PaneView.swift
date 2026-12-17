@@ -21,7 +21,9 @@ struct PaneView: View {
         VStack(alignment: .leading, spacing: SettingsMetrics.groupSpacing) {
             SettingsGroup { StatusRow(model: model) }
 
-            SettingsGroup(footer: introText) {
+            SettingsGroup(footer: introText,
+                          note: "Touch the sensor to see which fingerprint it recognizes.",
+                          showNote: !model.fingers.isEmpty && model.serviceUsable) {
                 FingerTiles(model: model)
             }
 
@@ -78,11 +80,7 @@ struct PaneView: View {
     }
 
     private var introText: String {
-        var t = "Use your fingerprint to unlock your Mac, approve administrator requests and use sudo in Terminal. Your password is required after your Mac restarts, or when your fingerprint hasn’t been used for 48 hours."
-        if !model.fingers.isEmpty && model.serviceUsable {
-            t += "\n\nTouch the sensor to see which fingerprint it recognizes."
-        }
-        return t
+        "Use your fingerprint to unlock your Mac, approve administrator requests and use sudo in Terminal. Your password is required after your Mac restarts, or when your fingerprint hasn’t been used for 48 hours."
     }
 
     private var storedText: String {

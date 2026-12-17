@@ -44,6 +44,10 @@ extension Color {
 struct SettingsGroup<Content: View>: View {
     var header: String? = nil
     var footer: String? = nil
+    /// A second footer paragraph that always takes its space and is only drawn when `showNote`:
+    /// System Settings sizes the page once, so the page height mustn't change after loading.
+    var note: String? = nil
+    var showNote: Bool = true
     @ViewBuilder var content: Content
 
     var body: some View {
@@ -69,6 +73,16 @@ struct SettingsGroup<Content: View>: View {
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, SettingsMetrics.rowInsetH)
+            }
+            if let note, !note.isEmpty {
+                Text(note)
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, SettingsMetrics.rowInsetH)
+                    .padding(.top, 6)
+                    .opacity(showNote ? 1 : 0)
+                    .accessibilityHidden(!showNote)
             }
         }
     }
