@@ -5,7 +5,7 @@ panel for administrator requests, for HackintoshFP (the
 fingerprint service for the Huawei MateBook 16's Goodix 27c6:5125 reader).
 
 This repo is only the GUI. It talks to HackintoshFP's service (`hfpd`) and needs
-**HackintoshFP 0.14.13 or later** (0.1.11 looks for it in `/usr/local/hackintoshfp`) installed. Without it, the pane opens and says so
+**HackintoshFP 0.14.16 or later** (0.1.14 shows the panel for autofill too; 0.1.11+ looks for it in `/usr/local/hackintoshfp`) installed. Without it, the pane opens and says so
 (and, when the service is installed but switched off, offers **Turn On…**).
 
 ## What you get
@@ -58,7 +58,7 @@ The fingerprint symbol in the pane and the panel is macOS's own `touchid` SF
 Symbol, drawn by the system at run time. The enrollment drawing and the sidebar
 icon are this project's own artwork: since 0.1.6 the icon (`Resources/PaneIcon.svg`) is the
 enrollment and calibration drawing itself (since 0.1.9 every other ring, to stay readable at
-sidebar size), in white on HuaweiSMCGUI's neutral gray tile (0.1.10). While the pane is open, touching the sensor lights up the finger that matched (needs HackintoshFP 0.14.10). 0.1.12 rewords the pane and the panel after Apple's Touch ID wording ("sensor", US spelling) and adds a note about the highlight under the fingerprints; 0.1.13 keeps that note's space reserved, so the page height never changes after the pane opens (System Settings measures it only once, and 0.1.12 could push the top out of view).
+sidebar size), in white on HuaweiSMCGUI's neutral gray tile (0.1.10). While the pane is open, touching the sensor lights up the finger that matched (needs HackintoshFP 0.14.10). 0.1.12 rewords the pane and the panel after Apple's Touch ID wording ("sensor", US spelling) and adds a note about the highlight under the fingerprints; 0.1.13 keeps that note's space reserved, so the page height never changes after the pane opens (System Settings measures it only once, and 0.1.12 could push the top out of view). 0.1.14 shows the panel while autofill waits for a finger ("Passwords wants to fill in your login password…"), without taking the focus from the password field.
 
 Layout and sidebar icon follow HuaweiSMCGUI, where they're proven on Tahoe:
 - System Settings sizes an old-style pane once, when it loads. So the page is

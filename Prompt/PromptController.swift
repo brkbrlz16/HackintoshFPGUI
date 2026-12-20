@@ -12,13 +12,16 @@ final class PromptState: ObservableObject {
     @Published var appIcon: NSImage?
     @Published var action = ""
     @Published var isSudo = false
+    @Published var isAutofill = false
     @Published var retry = ""
     @Published var shakes = 0
 }
 
 final class PromptController: NSObject, NSApplicationDelegate {
     private let state = PromptState()
-    private var panel: NSPanel?
+    private var focusPanel: NSPanel?   // admin requests and sudo: takes the focus, gives it back
+    private var quietPanel: NSPanel?   // autofill: never takes the focus from the prompt's field
+    private var panel: NSPanel? { state.isAutofill ? quietPanel : focusPanel }
     private var safetyTimer: Timer?
     private var previousApp: NSRunningApplication?   // had the focus before the panel showed
 
@@ -69,14 +72,21 @@ final class PromptController: NSObject, NSApplicationDelegate {
         state.gen = m.int(HFP_KEY_GEN)
         state.appName = app.name
         state.appIcon = app.icon
+        // a request while the other kind's panel is up (shouldn't happen: one at a time)
+        if state.isAutofill != (m.string(HFP_KEY_KIND) == HFP_KIND_AUTOFILL) { close(gen: nil) }
         state.isSudo = m.string(HFP_KEY_KIND) == HFP_KIND_SUDO
-        state.action = state.isSudo ? "" : RightNames.action(for: m.string(HFP_KEY_RIGHT))
+        state.isAutofill = m.string(HFP_KEY_KIND) == HFP_KIND_AUTOFILL
+        state.action = state.isSudo || state.isAutofill ? "" : RightNames.action(for: m.string(HFP_KEY_RIGHT))
         if state.isSudo && app.icon == nil {
             state.appIcon = NSWorkspace.shared.icon(forFile: "/System/Applications/Utilities/Terminal.app")
         }
         state.retry = ""
 
-        if panel == nil { panel = makePanel() }
+        if state.isAutofill {
+            if quietPanel == nil { quietPanel = makePanel(quiet: true) }
+        } else if focusPanel == nil {
+            focusPanel = makePanel(quiet: false)
+        }
         guard let panel else { return }
         panel.center()
         if let screen = NSScreen.main {
@@ -87,12 +97,19 @@ final class PromptController: NSObject, NSApplicationDelegate {
         }
         // remember who had focus (Terminal for sudo, the asking app for an admin request), to
         // hand it back when the panel goes - as macOS's own panels do
-        if !panel.isVisible {
-            let front = NSWorkspace.shared.frontmostApplication
-            previousApp = front?.processIdentifier == ProcessInfo.processInfo.processIdentifier ? nil : front
+        if state.isAutofill {
+            // shown on top without activating this app: the prompt's password field keeps the
+            // focus, so the password can be typed into it after the match
+            previousApp = nil
+            panel.orderFrontRegardless()
+        } else {
+            if !panel.isVisible {
+                let front = NSWorkspace.shared.frontmostApplication
+                previousApp = front?.processIdentifier == ProcessInfo.processInfo.processIdentifier ? nil : front
+            }
+            NSApp.activate(ignoringOtherApps: true)
+            panel.makeKeyAndOrderFront(nil)
         }
-        NSApp.activate(ignoringOtherApps: true)
-        panel.makeKeyAndOrderFront(nil)
 
         safetyTimer?.invalidate()
         let timeout = max(5, m.int(HFP_KEY_TIMEOUT)) + 10
@@ -102,10 +119,19 @@ final class PromptController: NSObject, NSApplicationDelegate {
         }
     }
 
-    private func makePanel() -> NSPanel {
-        let p = KeyPanel(contentRect: NSRect(x: 0, y: 0, width: 300, height: 360),
+    private func makePanel(quiet: Bool) -> NSPanel {
+        let p: NSPanel
+        if quiet {
+            // a click on Use Password… works without making the panel key or activating the app
+            p = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 300, height: 360),
+                        styleMask: [.titled, .fullSizeContentView, .nonactivatingPanel],
+                        backing: .buffered, defer: true)
+            p.becomesKeyOnlyIfNeeded = true
+        } else {
+            p = KeyPanel(contentRect: NSRect(x: 0, y: 0, width: 300, height: 360),
                          styleMask: [.titled, .fullSizeContentView],
                          backing: .buffered, defer: true)
+        }
         p.titleVisibility = .hidden
         p.titlebarAppearsTransparent = true
         p.isMovableByWindowBackground = true

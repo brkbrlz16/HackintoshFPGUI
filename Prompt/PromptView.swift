@@ -65,6 +65,9 @@ struct PromptView: View {
     }
 
     private var message: String {
+        if state.isAutofill {
+            return "\(state.appName) wants to fill in your login password. Touch the fingerprint sensor, or click Use Password… to type it yourself."
+        }
         if state.isSudo {
             return "\(state.appName) is trying to run a command as an administrator. Touch the fingerprint sensor, or click Use Password… to type your password in \(state.appName)."
         }

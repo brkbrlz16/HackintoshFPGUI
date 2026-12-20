@@ -137,6 +137,7 @@
 #define HFP_KEY_KIND      "kind"         /* prompt-show: HFP_KIND_* */
 #define HFP_KIND_ADMIN    "admin"        /* an administrator request (authorization plugin) */
 #define HFP_KIND_SUDO     "sudo"         /* sudo in a terminal; "app" = the terminal app */
+#define HFP_KIND_AUTOFILL "autofill"     /* a macOS password prompt; the panel mustn't take focus */
 
 /* operations */
 #define HFP_OP_STATUS    "status"     /* anyone */
