@@ -1,127 +1,68 @@
 # HackintoshFPGUI
 
-The **Fingerprint & Password** pane for System Settings, and the Touch ID-style
-panel for administrator requests, for HackintoshFP (the
-fingerprint service for the Huawei MateBook 16's Goodix 27c6:5125 reader).
+The **Fingerprint & Password** settings pane and the fingerprint panel for
+**[HackintoshFP](https://github.com/brkbrlz16/HackintoshFP)**, which brings the Huawei MateBook 16's Goodix 27c6:5125
+fingerprint sensor to macOS.
 
-This repo is only the GUI. It talks to HackintoshFP's service (`hfpd`) and needs
-**HackintoshFP 0.14.16 or later** (0.1.14 shows the panel for autofill too; 0.1.11+ looks for it in `/usr/local/hackintoshfp`) installed. Without it, the pane opens and says so
-(and, when the service is installed but switched off, offers **Turn On…**).
+![The Fingerprint & Password pane in System Settings](docs/screenshot.png)
 
-## What you get
+This is only the interface. It needs **HackintoshFP 0.14.16 or later**, which does the actual work.
 
-**Fingerprint & Password** (at the bottom of the System Settings sidebar):
+## The settings pane
 
-- Your fingerprints as tiles: click a name to rename it, hover and click **×**
-  to delete it (asks for your password), **Add Fingerprint** to enroll one
-  (name, password, then the ridges light up as you touch the reader; halfway, an
-  "Adjust Your Grip" screen asks for the edges of your fingertip, then Continue).
-  After your **first** finger, a "Use Fingerprint For" sheet offers the switches
-  below, all ticked except waking from sleep - like a Mac's Touch ID setup. Every
-  switch starts off on a new install.
-- **Use fingerprint for**:
-  - Unlocking your Mac (a touch also wakes a display that has gone dark)
-  - Waking your Mac from sleep (whole Mac: the reader stays on during sleep, a
-    touch wakes the Mac and the next touch unlocks it)
-  - Filling macOS password prompts (types your login password where macOS
-    asks for it: opening Passwords, Safari's Other Passwords…)
-  - Approving administrator requests (whole Mac, an administrator's password)
-  - Using sudo in Terminal (whole Mac, an administrator's password)
-  - Showing a hint on the lock screen (whole Mac, an administrator's password):
-    "Touch the fingerprint reader to unlock", or that your password is needed
-    after 48 hours; your own message otherwise
-- Login password: **Change…** opens Apple's own password change, which also
-  keeps your keychain in step. Afterwards, update the stored copy here
-  (**Update…**); the pane tells you when it's out of date.
-- **Recalibrate…**: measures the empty reader again (keep your finger off,
-  then one touch confirms). The fix when every finger matches poorly.
-- Banners when the reader isn't responding, when your password is needed to
-  turn fingerprint back on (after a restart, 48 hours, 5 misses or logging out),
-  when the unlock helper isn't allowed in Accessibility, or when the service is
-  switched off or paused (**Turn On…** switches it back on, through macOS's admin
-  dialog).
-- **Uninstall…** at the bottom removes everything - the fingerprint service,
-  your fingerprints, every setting, the logs and this pane - then closes System
-  Settings. macOS's own admin dialog approves it (a fingerprint works).
-- Light and dark mode follow the system.
+You'll find **Fingerprint & Password** at the bottom of the System Settings sidebar. There you can:
 
-**The administrator-request panel**: when an app asks for an administrator, a
-panel shows the app's icon and name, what it's asking for, and the fingerprint
-symbol. Touch the reader to approve, or choose **Use Password…** (or press Esc)
-for macOS's normal password dialog, where Cancel ends the request. There's no
-Cancel in the panel itself: macOS doesn't let it end a request. After a miss it
-shakes and says how many tries are left. The same panel appears when you run **sudo** in
-Terminal: Use Password… goes back to the password prompt in Terminal. Without
-this app installed, the service shows its small built-in notice instead.
+- **Manage your fingerprints:** add, rename and delete them. Touch the sensor and the finger it recognizes lights up.
+- **Choose what to use your fingerprint for:**
+  - Unlocking your Mac
+  - Waking your Mac from sleep
+  - Autofilling passwords, where macOS asks for your login password, such as in the Passwords app
+  - Approving administrator requests
+  - Using sudo in Terminal
+  - Showing a message on the lock screen
+- **Recalibrate the sensor** if your fingerprints aren't recognized reliably.
+- **Change your login password** and update the stored copy.
+- **Uninstall everything.**
 
-The fingerprint symbol in the pane and the panel is macOS's own `touchid` SF
-Symbol, drawn by the system at run time. The enrollment drawing and the sidebar
-icon are this project's own artwork: since 0.1.6 the icon (`Resources/PaneIcon.svg`) is the
-enrollment and calibration drawing itself (since 0.1.9 every other ring, to stay readable at
-sidebar size), in white on HuaweiSMCGUI's neutral gray tile (0.1.10). While the pane is open, touching the sensor lights up the finger that matched (needs HackintoshFP 0.14.10). 0.1.12 rewords the pane and the panel after Apple's Touch ID wording ("sensor", US spelling) and adds a note about the highlight under the fingerprints; 0.1.13 keeps that note's space reserved, so the page height never changes after the pane opens (System Settings measures it only once, and 0.1.12 could push the top out of view). 0.1.14 shows the panel while autofill waits for a finger ("Passwords wants to fill in your login password…"), without taking the focus from the password field.
+Every switch is off on a new install. After your first fingerprint, the pane asks what you want to use it for. It also
+tells you when something needs your attention, such as a missing permission or an outdated password.
 
-Layout and sidebar icon follow HuaweiSMCGUI, where they're proven on Tahoe:
-- System Settings sizes an old-style pane once, when it loads. So the page is
-  660 pt wide, its height is measured before System Settings reads it, and
-  every row is always present so the height never changes.
-- The sidebar icon is an asset-catalog image (`SidebarIcon`) with the tile
-  centred and a 10% margin all round. The sidebar label starts with a
-  four-per-em space (U+2005, as HuaweiSMC's) for the gap between icon and name,
-  then a word joiner (U+2060), and the name's spaces are no-break spaces: the
-  label can't wrap onto a second line.
+## The fingerprint panel
 
-The **?** at the bottom right opens this repository (`HELP_URL` in
-`config.sh`).
+When an app needs an administrator, when you use `sudo`, or when macOS asks for your login password, a panel shows who
+is asking and waits for your finger. **Use Password...** takes you back to typing your password.
 
 ## Install
 
-Download the package from the latest **Build HackintoshFPGUI** run (Actions →
-the run → Artifacts → `HackintoshFPGUI-pkg`), unzip it and open the `.pkg`.
-Then open **System Settings** and scroll the sidebar to the bottom.
-
-The panel app starts at login for everyone (a LaunchAgent), and right away for
-you after installing.
+1. Install [HackintoshFP](https://github.com/brkbrlz16/HackintoshFP#install) first, and read what it does before you
+   install it.
+2. Under **Actions**, open the latest successful run and download `HackintoshFPGUI-pkg` (you need to be signed in to
+   GitHub).
+3. Unzip it and open the package. It isn't signed, so macOS blocks it at first: go to **System Settings > Privacy &
+   Security** and click **Open Anyway**.
+4. Quit and reopen System Settings, then open **Fingerprint & Password**.
 
 ## Uninstall
 
-**Uninstall…** in the pane, or `sudo hfp-uninstall`, removes everything: the
-service and this GUI. To remove only the GUI:
+**Uninstall...** at the bottom of the pane, or `sudo hfp-uninstall`, removes both this and HackintoshFP, including
+your fingerprints.
+
+To remove only the pane and the panel:
+
 ```sh
 sudo "/Library/Application Support/HackintoshFPGUI/uninstall.sh"
 ```
 
 ## Building
 
-macOS with Xcode's command line tools:
+On an Intel Mac with Xcode installed (the command line tools alone aren't enough):
 
 ```sh
-make        # build/FingerprintPassword.prefPane and build/HFPPrompt.app (Intel; ARCHS in config.sh)
-make pkg    # build/HackintoshFPGUI-<version>.pkg
+make pkg
 ```
-CI (`.github/workflows/build.yml`, runner `macos-26-intel`) builds both, loads
-the pane the way System Settings does, starts the panel app, and installs and
-uninstalls the package.
 
-## Renaming
-
-Every name lives in **`config.sh`**: the project/package name, the pane's title,
-bundle file names, bundle identifiers, the LaunchAgent label and the install
-folder. The build scripts, the Info.plists, the installer scripts and a
-generated `BuildConfig.swift` all read it. The only other place is the
-`@objc(HFPFingerprintPane)` name in `Pane/FingerprintPane.swift`, which must
-match `PANE_CLASS`. Renaming the GitHub repo itself needs no change here.
-
-## Layout
-
-| Path | What |
-|---|---|
-| `config.sh` | names and versions |
-| `Shared/CHFP/` | `hfp-protocol.h` (a copy from HackintoshFP; `scripts/sync-protocol.sh` refreshes it) and `hfp_client.c`, the XPC bridge |
-| `Shared/*.swift` | the Swift client and the fingerprint drawings |
-| `Pane/` | the System Settings pane (SwiftUI in an `NSPreferencePane`) |
-| `Prompt/` | the administrator-request panel app |
-| `Resources/` | the sidebar icon (SVG source + iconset) |
-| `launchd/`, `pkg/`, `scripts/` | LaunchAgent, installer scripts, build scripts |
+See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) for how the project is laid out, and [CHANGELOG.md](CHANGELOG.md) for
+what changed in each version.
 
 ## Credits and licence
 
